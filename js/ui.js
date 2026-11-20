@@ -1823,6 +1823,8 @@
         }
       });
     });
+
+
   }
 
   function renderPagination(totalItems) {
@@ -1940,6 +1942,7 @@
       } else {
         let html = '';
         docs.forEach((doc, idx) => {
+          const docKey = String(doc.docId || idx);
           const isExpired = isDateExpired(doc.expDate);
           const validityBadge = isExpired
             ? '<span class="badge bg-danger-subtle text-danger border border-danger-subtle"><i class="bi bi-x-circle me-1"></i> Expired</span>'
@@ -1953,42 +1956,83 @@
             docStatusBadge = '<span class="badge bg-danger-subtle text-danger border border-danger-subtle"><i class="bi bi-arrow-repeat me-1"></i> Revision Requested</span>';
           }
 
+          const currentImportance = doc.importance || 'Medium';
+          const importanceBadge = currentImportance === 'High'
+            ? '<span class="badge bg-danger text-white"><i class="bi bi-flag-fill me-1"></i>High Priority (≤30d)</span>'
+            : '<span class="badge bg-primary text-white"><i class="bi bi-flag me-1"></i>Medium Priority (≤15d)</span>';
+
           html += `
-            <div class="border rounded p-3 mb-2 bg-light d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2" id="reviewDocRow_${doc.docId || idx}">
-              <div class="d-flex align-items-start gap-2">
-                <i class="bi bi-file-earmark-pdf-fill text-danger fs-4 flex-shrink-0"></i>
-                <div>
-                  <div class="fw-semibold text-dark" style="font-size:0.9rem;">${doc.docName || doc.docTitle || 'Compliance File'}</div>
-                  <div class="text-muted small">
-                    Expiration Date: <strong class="${isExpired ? 'text-danger' : 'text-dark'}">${doc.expDate || 'N/A'}</strong> 
-                    ${isExpired ? '<span class="text-danger fw-bold ms-1">(Action Required: Expired)</span>' : ''}
+            <div class="border rounded p-3 mb-3 bg-light shadow-sm" id="reviewDocRow_${docKey}">
+              <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-2 mb-2">
+                <div class="d-flex align-items-start gap-2">
+                  <i class="bi bi-file-earmark-pdf-fill text-danger fs-3 flex-shrink-0 mt-1"></i>
+                  <div>
+                    <div class="fw-bold text-dark fs-6">${doc.docName || doc.docTitle || 'Compliance File'}</div>
+                    <div class="text-muted small">
+                      Size: ${doc.size || 'Quota-Safe Stub'} • Expiration: <strong class="${isExpired ? 'text-danger' : 'text-dark'}">${doc.expDate || 'N/A'}</strong>
+                    </div>
+                    ${doc.revisionReason ? `<div class="text-danger small mt-1"><i class="bi bi-exclamation-triangle-fill me-1"></i><strong>Revision Feedback:</strong> ${doc.revisionReason}</div>` : ''}
                   </div>
                 </div>
-              </div>
-              <div class="d-flex align-items-center gap-2 flex-wrap flex-shrink-0">
-                ${validityBadge}
-                <span class="doc-status-slot" id="docStatusSlot_${doc.docId || idx}">${docStatusBadge}</span>
-                <div class="btn-group btn-group-sm">
+
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                  <span id="docImpBadge_${docKey}">${importanceBadge}</span>
+                  ${validityBadge}
+                  <span class="doc-status-slot" id="docStatusSlot_${docKey}">${docStatusBadge}</span>
                   <button type="button" 
-                          class="btn btn-outline-secondary btn-view-doc" 
+                          class="btn btn-outline-secondary btn-sm btn-view-doc" 
                           data-doc-name="${doc.docName || doc.docTitle}" 
                           data-doc-exp="${doc.expDate || 'N/A'}"
                           data-vendor="${vendor.name}"
                           title="Preview Certified Document">
-                    <i class="bi bi-eye"></i>
+                    <i class="bi bi-eye me-1"></i> Preview
                   </button>
-                  <button type="button" 
-                          class="btn btn-outline-success btn-doc-accept" 
-                          data-doc-id="${doc.docId || idx}"
-                          title="Accept Document">
-                    <i class="bi bi-check-lg"></i> Accept
-                  </button>
-                  <button type="button" 
-                          class="btn btn-outline-warning text-dark btn-doc-revision" 
-                          data-doc-id="${doc.docId || idx}"
-                          title="Request Re-upload / Revision">
-                    <i class="bi bi-arrow-repeat"></i> Revise
-                  </button>
+                </div>
+              </div>
+
+              <!-- Stage 4: Granular Post-Approval Metadata & 3-State Action Toolbar -->
+              <div class="p-2 bg-white border rounded mt-2">
+                <div class="row g-2 align-items-end">
+                  <div class="col-md-4">
+                    <label class="form-label small fw-semibold text-secondary mb-1" for="docExpInput_${docKey}">
+                      Post-Approval Expiry Date <span class="text-danger">*</span>
+                    </label>
+                    <input type="date" 
+                           class="form-control form-control-sm doc-post-exp-input" 
+                           id="docExpInput_${docKey}" 
+                           value="${doc.expDate || ''}">
+                  </div>
+                  <div class="col-md-4">
+                    <label class="form-label small fw-semibold text-secondary mb-1" for="docImpSelect_${docKey}">
+                      Importance Level (Horizon Alert)
+                    </label>
+                    <select class="form-select form-select-sm doc-post-imp-select" id="docImpSelect_${docKey}">
+                      <option value="High" ${currentImportance === 'High' ? 'selected' : ''}>High Priority (≤ 30d alert)</option>
+                      <option value="Medium" ${currentImportance !== 'High' ? 'selected' : ''}>Medium Priority (≤ 15d alert)</option>
+                    </select>
+                  </div>
+                  <div class="col-md-4">
+                    <div class="btn-group btn-group-sm w-100" role="group">
+                      <button type="button" 
+                              class="btn btn-outline-success btn-doc-accept" 
+                              data-doc-id="${docKey}"
+                              title="Approve document and persist post-approval metadata">
+                        <i class="bi bi-check-lg me-1"></i> Approve
+                      </button>
+                      <button type="button" 
+                              class="btn btn-outline-warning text-dark btn-doc-pending" 
+                              data-doc-id="${docKey}"
+                              title="Keep document in pending review">
+                        <i class="bi bi-clock-history"></i> Pending
+                      </button>
+                      <button type="button" 
+                              class="btn btn-outline-danger btn-doc-revision" 
+                              data-doc-id="${docKey}"
+                              title="Request re-upload with mandatory justification">
+                        <i class="bi bi-arrow-repeat me-1"></i> Re-upload
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -2005,32 +2049,78 @@
           });
         });
 
-        // 3-State Mutation: Accept Document
+        // 3-State Mutation: 1. Approve / Accept Document with Metadata
         docsContainer.querySelectorAll('.btn-doc-accept').forEach(btn => {
           btn.addEventListener('click', () => {
             const dId = btn.getAttribute('data-doc-id');
             const doc = (vendor.docs || []).find(d => String(d.docId || '') === dId || String(docs.indexOf(d)) === dId);
-            if (doc) {
-              doc.docStatus = 'Approved';
-              if (window.LocalDB) {
-                window.LocalDB.updateVendor(vendor.id, { docs: vendor.docs });
-                window.LocalDB.addAuditLog(
-                  'Procurement Manager',
-                  'manager',
-                  `Approved Document Certification: ${doc.docName}`,
-                  vendor.id
-                );
-              }
-              const slot = document.getElementById(`docStatusSlot_${dId}`);
-              if (slot) {
-                slot.innerHTML = '<span class="badge bg-success-subtle text-success border border-success-subtle"><i class="bi bi-check-lg me-1"></i> Accepted</span>';
-              }
-              showSuccessToast(`Certification "${doc.docName}" approved.`, 'Document Accepted');
+            if (!doc) return;
+
+            const expInput = document.getElementById(`docExpInput_${dId}`);
+            const impSelect = document.getElementById(`docImpSelect_${dId}`);
+            const newExpDate = expInput ? expInput.value : doc.expDate;
+            const newImportance = impSelect ? impSelect.value : (doc.importance || 'Medium');
+
+            doc.docStatus = 'Approved';
+            doc.expDate = newExpDate;
+            doc.importance = newImportance;
+            doc.revisionReason = '';
+
+            if (window.LocalDB) {
+              window.LocalDB.updateVendor(vendor.id, { docs: vendor.docs });
+              window.LocalDB.addAuditLog(
+                'Procurement Manager',
+                'manager',
+                `Approved Document: ${doc.docName || doc.docId} (Importance: ${newImportance}, Expiry: ${newExpDate})`,
+                vendor.id,
+                { importance: newImportance, expDate: newExpDate }
+              );
             }
+
+            const slot = document.getElementById(`docStatusSlot_${dId}`);
+            if (slot) {
+              slot.innerHTML = '<span class="badge bg-success-subtle text-success border border-success-subtle"><i class="bi bi-check-lg me-1"></i> Accepted</span>';
+            }
+            const impBadge = document.getElementById(`docImpBadge_${dId}`);
+            if (impBadge) {
+              impBadge.innerHTML = newImportance === 'High'
+                ? '<span class="badge bg-danger text-white"><i class="bi bi-flag-fill me-1"></i>High Priority (≤30d)</span>'
+                : '<span class="badge bg-primary text-white"><i class="bi bi-flag me-1"></i>Medium Priority (≤15d)</span>';
+            }
+
+            showSuccessToast(`Certification "${doc.docName}" approved with ${newImportance} Priority (Expires: ${newExpDate || 'N/A'}).`, 'Post-Approval Metadata Saved');
+            refreshUIWithVendors(window.LocalDB.getVendors());
           });
         });
 
-        // 3-State Mutation: Request Re-upload / Revision
+        // 3-State Mutation: 2. Keep Pending
+        docsContainer.querySelectorAll('.btn-doc-pending').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const dId = btn.getAttribute('data-doc-id');
+            const doc = (vendor.docs || []).find(d => String(d.docId || '') === dId || String(docs.indexOf(d)) === dId);
+            if (!doc) return;
+
+            doc.docStatus = 'Pending Review';
+            if (window.LocalDB) {
+              window.LocalDB.updateVendor(vendor.id, { docs: vendor.docs });
+              window.LocalDB.addAuditLog(
+                'Procurement Manager',
+                'manager',
+                `Marked Document as Pending Review: ${doc.docName || doc.docId}`,
+                vendor.id
+              );
+            }
+
+            const slot = document.getElementById(`docStatusSlot_${dId}`);
+            if (slot) {
+              slot.innerHTML = '<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Under Review</span>';
+            }
+            showToast(`Document "${doc.docName}" status set to Under Review.`, 'info', 'Review Status Pending');
+            refreshUIWithVendors(window.LocalDB.getVendors());
+          });
+        });
+
+        // 3-State Mutation: 3. Request Re-upload
         docsContainer.querySelectorAll('.btn-doc-revision').forEach(btn => {
           btn.addEventListener('click', () => {
             const dId = btn.getAttribute('data-doc-id');
@@ -2038,7 +2128,7 @@
             if (doc) {
               doc.docStatus = 'Revision Requested';
               if (window.LocalDB) {
-                window.LocalDB.updateVendor(vendor.id, { docs: vendor.docs, status: 'Pending Review' });
+                window.LocalDB.updateVendor(vendor.id, { docs: vendor.docs });
                 window.LocalDB.addAuditLog(
                   'Procurement Manager',
                   'manager',
@@ -2050,7 +2140,7 @@
               if (slot) {
                 slot.innerHTML = '<span class="badge bg-danger-subtle text-danger border border-danger-subtle"><i class="bi bi-arrow-repeat me-1"></i> Revision Requested</span>';
               }
-              showToast(`Revision requested for "${doc.docName}". Vendor notified.`, 'warning', 'Revision Requested');
+              showToast(`Revision requested for "${doc.docName}".`, 'warning', 'Action Required');
             }
           });
         });
@@ -2151,6 +2241,8 @@
         );
       });
     }
+
+
   }
 
   function closeReviewModal() {
@@ -2631,6 +2723,7 @@
         refreshUIWithVendors(state.table.allVendors);
       }
     });
+
   }
 
   function refreshUIWithVendors(vendors) {
