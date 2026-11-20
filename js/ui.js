@@ -2120,28 +2120,41 @@
           });
         });
 
-        // 3-State Mutation: 3. Request Re-upload
+        // 3-State Mutation: 3. Request Re-upload with Mandatory Reason
         docsContainer.querySelectorAll('.btn-doc-revision').forEach(btn => {
           btn.addEventListener('click', () => {
             const dId = btn.getAttribute('data-doc-id');
             const doc = (vendor.docs || []).find(d => String(d.docId || '') === dId || String(docs.indexOf(d)) === dId);
-            if (doc) {
-              doc.docStatus = 'Revision Requested';
-              if (window.LocalDB) {
-                window.LocalDB.updateVendor(vendor.id, { docs: vendor.docs });
-                window.LocalDB.addAuditLog(
-                  'Procurement Manager',
-                  'manager',
-                  `Requested Document Revision / Re-upload: ${doc.docName}`,
-                  vendor.id
-                );
-              }
-              const slot = document.getElementById(`docStatusSlot_${dId}`);
-              if (slot) {
-                slot.innerHTML = '<span class="badge bg-danger-subtle text-danger border border-danger-subtle"><i class="bi bi-arrow-repeat me-1"></i> Revision Requested</span>';
-              }
-              showToast(`Revision requested for "${doc.docName}".`, 'warning', 'Action Required');
+            if (!doc) return;
+
+            const reason = prompt(`Provide mandatory revision / re-upload reason for "${doc.docName || 'this certification'}":`);
+            if (reason === null) return; // User pressed Cancel
+            if (!reason.trim()) {
+              showErrorToast('Action Required: You must specify a mandatory revision reason to request re-upload.', 'Reason Mandatory');
+              return;
             }
+
+            doc.docStatus = 'Revision Requested';
+            doc.revisionReason = reason.trim();
+
+            if (window.LocalDB) {
+              window.LocalDB.updateVendor(vendor.id, { docs: vendor.docs, status: 'Pending Review' });
+              window.LocalDB.addAuditLog(
+                'Procurement Manager',
+                'manager',
+                `Requested Document Revision: ${doc.docName} (Reason: ${reason.trim()})`,
+                vendor.id,
+                { reason: reason.trim() }
+              );
+            }
+
+            const slot = document.getElementById(`docStatusSlot_${dId}`);
+            if (slot) {
+              slot.innerHTML = '<span class="badge bg-danger-subtle text-danger border border-danger-subtle"><i class="bi bi-arrow-repeat me-1"></i> Revision Requested</span>';
+            }
+
+            showToast(`Re-upload requested for "${doc.docName}". Slot will be flagged in red on Vendor dashboard with reason: "${reason.trim()}".`, 'warning', 'Revision Dispatched');
+            refreshUIWithVendors(window.LocalDB.getVendors());
           });
         });
       }

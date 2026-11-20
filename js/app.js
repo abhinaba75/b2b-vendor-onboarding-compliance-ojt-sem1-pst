@@ -23,7 +23,7 @@
       // 1. Initialize LocalDB & Auth
       window.LocalDB.init();
 
-      // 2. Bind Auth UI (Sign In, Sign Up, Quick Logins)
+      // 3. Bind Auth UI (Sign In, Sign Up, Quick Logins)
       this.bindAuthCardUI();
 
       // 3. Bind Super Admin & Admin queues
@@ -611,6 +611,11 @@
       this.populateManagerRequirementForm();
 
       this.bindApprovalQueueActions();
+
+      // 4. Trigger Automated Expiration Toast Alert Engine (Week 3 Deliverable)
+      if (window.PortalUI && typeof window.PortalUI.runAutomatedExpirationAlertScanner === 'function') {
+        setTimeout(() => window.PortalUI.runAutomatedExpirationAlertScanner(), 1000);
+      }
     },
 
     bindManagerRequirementBuilder() {
@@ -836,7 +841,22 @@
 
       docsToRender.forEach(req => {
         const existingDoc = uploadedMap[req.id];
-        const hasUploaded = !!existingDoc;
+        const isRevision = existingDoc && existingDoc.docStatus === 'Revision Requested';
+        const hasUploaded = !!existingDoc && !isRevision;
+
+        let rowCardClass = '';
+        let iconBgClass = 'bg-light text-primary';
+        let iconClass = 'bi-file-earmark-pdf';
+
+        if (isRevision) {
+          rowCardClass = 'border-danger bg-danger-subtle bg-opacity-10';
+          iconBgClass = 'bg-danger text-white';
+          iconClass = 'bi-exclamation-triangle-fill';
+        } else if (hasUploaded) {
+          rowCardClass = 'border-success bg-success-subtle bg-opacity-10';
+          iconBgClass = 'bg-success text-white';
+          iconClass = 'bi-file-earmark-check-fill';
+        }
 
         // Keep PortalUI state synchronized with pre-existing uploads
         if (existingDoc && window.PortalUI && window.PortalUI.state && window.PortalUI.state.form) {
@@ -847,17 +867,23 @@
         }
 
         html += `
-          <div class="document-upload-row portal-card p-3 mb-3 ${hasUploaded ? 'border-success bg-success-subtle bg-opacity-10' : ''}" id="docRow_${req.id}">
+          <div class="document-upload-row portal-card p-3 mb-3 ${rowCardClass}" id="docRow_${req.id}">
             <div class="row align-items-center g-3">
               <div class="col-lg-5">
-                <div class="d-flex align-items-center gap-2">
-                  <div class="doc-icon-wrapper ${hasUploaded ? 'bg-success text-white' : 'bg-light text-primary'} p-2 rounded">
-                    <i class="bi ${hasUploaded ? 'bi-file-earmark-check-fill' : 'bi-file-earmark-pdf'} fs-4"></i>
+                <div class="d-flex align-items-start gap-2">
+                  <div class="doc-icon-wrapper ${iconBgClass} p-2 rounded mt-1">
+                    <i class="bi ${iconClass} fs-4"></i>
                   </div>
                   <div>
                     <h6 class="fw-bold text-dark mb-0">${req.title}</h6>
                     <small class="text-muted d-block">${req.description || 'Mandatory compliance documentation'}</small>
                     ${req.mandatory ? '<span class="badge bg-danger-subtle text-danger border border-danger-subtle mt-1" style="font-size:0.7rem;">Mandatory Document</span>' : '<span class="badge bg-light text-muted border mt-1" style="font-size:0.7rem;">Optional / Supporting</span>'}
+                    ${isRevision ? `
+                      <div class="alert alert-danger py-1 px-2 border-danger small mt-2 mb-0" id="revisionAlert_${req.id}">
+                        <div class="fw-bold text-danger"><i class="bi bi-arrow-repeat me-1"></i> Re-upload Requested by Manager:</div>
+                        <div class="text-danger-emphasis">${existingDoc.revisionReason || 'Document requires re-submission with corrected details.'}</div>
+                      </div>
+                    ` : ''}
                   </div>
                 </div>
               </div>
@@ -875,9 +901,9 @@
                        data-doc-title="${req.title}"
                        data-mandatory="${req.mandatory}"
                        accept=".pdf,application/pdf" 
-                       ${req.mandatory && !hasUploaded ? 'required' : ''}>
+                       ${(req.mandatory && (!hasUploaded || isRevision)) ? 'required' : ''}>
                 <div class="small mt-1 text-muted file-meta-feedback" id="metaFeedback_${req.id}">
-                  ${hasUploaded ? `<span class="text-success fw-bold"><i class="bi bi-check-circle-fill me-1"></i> ${existingDoc.docName} (${existingDoc.size})</span>` : 'Accepted format: .pdf (lightweight metadata extraction)'}
+                  ${isRevision ? `<span class="text-danger fw-bold"><i class="bi bi-arrow-repeat me-1"></i> Action Required: Upload replacement PDF (Previous: ${existingDoc.docName || 'PDF'})</span>` : (hasUploaded ? `<span class="text-success fw-bold"><i class="bi bi-check-circle-fill me-1"></i> ${existingDoc.docName} (${existingDoc.size})</span>` : 'Accepted format: .pdf (lightweight metadata extraction)')}
                 </div>
               </div>
 
@@ -945,7 +971,8 @@
             mimeType: 'application/pdf',
             uploadTimestamp: uploadTimestamp,
             expDate: expDate,
-            docStatus: 'Pending Review'
+            docStatus: 'Pending Review',
+            revisionReason: ''
           };
 
           // Keep window.PortalUI.state.form.uploadedDocuments synchronized
@@ -983,7 +1010,15 @@
             feedbackEl.innerHTML = `<span class="text-success fw-bold"><i class="bi bi-check-circle-fill me-1"></i> ${file.name} (${fileSizeKB}) - Quota-Safe Certified</span>`;
           }
           if (rowEl) {
+            rowEl.classList.remove('border-danger');
             rowEl.classList.add('border-success', 'bg-success-subtle', 'bg-opacity-10');
+            const iconWrapper = rowEl.querySelector('.doc-icon-wrapper');
+            if (iconWrapper) {
+              iconWrapper.className = 'doc-icon-wrapper bg-success text-white p-2 rounded mt-1';
+              iconWrapper.innerHTML = '<i class="bi bi-file-earmark-check-fill fs-4"></i>';
+            }
+            const revAlert = document.getElementById(`revisionAlert_${docId}`);
+            if (revAlert) revAlert.remove();
           }
 
           window.PortalUI.showSuccessToast(`Quota-safe certificate metadata extracted: ${file.name} (${fileSizeKB})`, 'Document Uploaded');
@@ -1104,7 +1139,7 @@
         const isExp = (window.PortalUI && typeof window.PortalUI.isDateExpired === 'function')
           ? window.PortalUI.isDateExpired(d.expDate)
           : false;
-        if (d.docName && d.expDate && !isExp) {
+        if (d.docName && d.expDate && !isExp && d.docStatus !== 'Revision Requested') {
           validUploadedCount++;
         }
       });
