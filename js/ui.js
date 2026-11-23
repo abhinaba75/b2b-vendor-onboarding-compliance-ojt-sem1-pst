@@ -162,6 +162,7 @@
       if (notify) {
         showSuccessToast('Authenticated as Procurement Governance Manager.', 'Manager Portal Active');
       }
+      setTimeout(() => runAutomatedExpirationAlertScanner(), 1200);
     }
 
     // Dispatch event for Abhinaba's RBAC engine & JSON state loader
@@ -2699,6 +2700,79 @@
     URL.revokeObjectURL(url);
   }
 
+  /**
+   * Automated Expiration Toast Alert Engine (Week 3 Deliverable - PST_PD_116)
+   * Scans vendors in LocalDB and generates staggered Bootstrap 5 Toast notifications:
+   * 1. Expired documents (< 0 days): Critical Red Danger Toast (enforcing conservative Blocked downgrade)
+   * 2. High Importance documents (<= 30 days): Amber Warning Toast
+   * 3. Medium Importance documents (<= 15 days): Amber Warning Toast
+   * Staggers notifications so toasts cascade sequentially.
+   * @param {boolean} [force=false] 
+   */
+  function runAutomatedExpirationAlertScanner(force = false) {
+    if (!window.LocalDB) return;
+
+    const vendors = window.LocalDB.getVendors();
+    if (!vendors || !vendors.length) return;
+
+    // Session throttle to prevent alert fatigue (max once every 45s unless forced)
+    const lastScan = sessionStorage.getItem('tv_last_expiration_scan');
+    const nowTs = Date.now();
+    if (!force && lastScan && (nowTs - parseInt(lastScan, 10) < 45000)) {
+      return;
+    }
+    sessionStorage.setItem('tv_last_expiration_scan', String(nowTs));
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const alerts = [];
+
+    vendors.forEach(vendor => {
+      (vendor.docs || []).forEach(doc => {
+        if (!doc.expDate) return;
+        const expDate = new Date(doc.expDate + 'T00:00:00');
+        if (isNaN(expDate.getTime())) return;
+
+        const diffTime = expDate.getTime() - today.getTime();
+        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+        const importance = doc.importance || 'Medium';
+        const docName = doc.docName || doc.docTitle || 'Compliance Certificate';
+        const vendorName = vendor.name || vendor.id;
+
+        if (diffDays < 0) {
+          alerts.push({
+            type: 'danger',
+            title: `Expired Document Alert: ${vendorName}`,
+            message: `"${docName}" expired ${Math.abs(diffDays)} day(s) ago (${doc.expDate}). Conservative Blocked downgrade enforced.`
+          });
+        } else if (importance === 'High' && diffDays <= 30) {
+          alerts.push({
+            type: 'warning',
+            title: `[High Priority Alert] ${vendorName}`,
+            message: `"${docName}" expires in ${diffDays} day(s) on ${doc.expDate} (≤ 30d horizon). Action Required.`
+          });
+        } else if (importance === 'Medium' && diffDays <= 15) {
+          alerts.push({
+            type: 'warning',
+            title: `[Medium Priority Alert] ${vendorName}`,
+            message: `"${docName}" expires in ${diffDays} day(s) on ${doc.expDate} (≤ 15d horizon).`
+          });
+        }
+      });
+    });
+
+    if (alerts.length > 0) {
+      console.log(`🚨 Automated Expiration Alert Engine: Found ${alerts.length} urgent document horizons.`);
+      // Stagger alerts sequentially
+      alerts.forEach((alertItem, idx) => {
+        setTimeout(() => {
+          showToast(alertItem.message, alertItem.type, alertItem.title);
+        }, idx * 1000);
+      });
+    }
+  }
+
   function bindTeammateCustomEventConsumers() {
     window.addEventListener('vendor:form-submit', (e) => {
       const newVendor = e.detail;
@@ -3026,6 +3100,7 @@
   window.PortalUI.openDocPreview = openDocPreview;
   window.PortalUI.updateVendorStatusTracker = updateVendorStatusTracker;
   window.PortalUI.generateExecutivePDF = generateExecutivePDF;
+  window.PortalUI.runAutomatedExpirationAlertScanner = runAutomatedExpirationAlertScanner;
   window.PortalUI.resetFilters = resetAllFilters;
   window.PortalUI.isDateExpired = isDateExpired;
   window.PortalUI.getTodayDateString = getTodayDateString;
