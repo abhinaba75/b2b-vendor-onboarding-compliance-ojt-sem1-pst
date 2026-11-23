@@ -1660,6 +1660,13 @@
               <i class="bi bi-file-earmark-check me-1"></i> Review
             </button>
             <button type="button" 
+                    class="btn btn-outline-primary btn-sm btn-export-single-vendor" 
+                    data-action="export-single" 
+                    data-vendor-id="${vendor.id}"
+                    title="Export Individual Dossier (PDF)">
+              <i class="bi bi-file-earmark-pdf"></i>
+            </button>
+            <button type="button" 
                     class="btn btn-outline-secondary btn-sm btn-audit-vendor" 
                     data-action="audit" 
                     data-vendor-id="${vendor.id}"
@@ -1710,12 +1717,19 @@
           <span class="small text-muted">${vendor.email || 'N/A'}</span>
         </div>
 
-        <div class="mt-3 d-grid gap-2 d-flex">
+        <div class="mt-3 d-flex gap-2">
           <button type="button" 
                   class="btn btn-portal-primary btn-sm flex-grow-1 btn-review-vendor" 
                   data-action="review" 
                   data-vendor-id="${vendor.id}">
             <i class="bi bi-file-earmark-check me-1"></i> Review Dossier
+          </button>
+          <button type="button" 
+                  class="btn btn-outline-primary btn-sm btn-export-single-vendor" 
+                  data-action="export-single" 
+                  data-vendor-id="${vendor.id}"
+                  title="Export Dossier (PDF)">
+            <i class="bi bi-file-earmark-pdf"></i>
           </button>
           <button type="button" 
                   class="btn btn-outline-secondary btn-sm btn-audit-vendor" 
@@ -1825,7 +1839,16 @@
       });
     });
 
-
+    document.querySelectorAll('.btn-export-single-vendor').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const vendorId = btn.getAttribute('data-vendor-id');
+        const vendor = state.table.allVendors.find(v => v.id === vendorId);
+        if (vendor) {
+          exportSingleVendorPDF(vendor);
+        }
+      });
+    });
   }
 
   function renderPagination(totalItems) {
@@ -2256,7 +2279,22 @@
       });
     }
 
+    const btnModalExportPDF = document.getElementById('btnReviewExportPDF');
+    const btnModalExportCSV = document.getElementById('btnReviewExportCSV');
 
+    if (btnModalExportPDF) {
+      btnModalExportPDF.addEventListener('click', () => {
+        if (!currentReviewVendor) return;
+        exportSingleVendorPDF(currentReviewVendor);
+      });
+    }
+
+    if (btnModalExportCSV) {
+      btnModalExportCSV.addEventListener('click', () => {
+        if (!currentReviewVendor) return;
+        exportSingleVendorCSV(currentReviewVendor);
+      });
+    }
   }
 
   function closeReviewModal() {
