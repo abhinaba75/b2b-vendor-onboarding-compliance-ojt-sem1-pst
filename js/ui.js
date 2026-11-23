@@ -2739,6 +2739,187 @@
   }
 
   /**
+   * Generates and downloads an individual executive compliance dossier PDF for a single vendor.
+   * Utilizes jsPDF and AutoTable (Week 4 Deliverable) with fallback to CSV.
+   * @param {object} vendor 
+   */
+  function exportSingleVendorPDF(vendor) {
+    if (!vendor) {
+      showToast('No vendor dossier selected for export.', 'warning', 'Export Warning');
+      return;
+    }
+
+    const filename = `Dossier_${vendor.id || 'Vendor'}_${(vendor.name || '').replace(/[^a-zA-Z0-9]/g, '_')}.pdf`;
+
+    try {
+      if (window.jspdf && (window.jspdf.jsPDF || window.jspdf)) {
+        const jsPDFConstructor = window.jspdf.jsPDF || window.jspdf;
+        const doc = new jsPDFConstructor({ orientation: 'portrait', unit: 'pt', format: 'letter' });
+
+        // Header Navy Banner
+        doc.setFillColor(10, 37, 64);
+        doc.rect(0, 0, doc.internal.pageSize.getWidth(), 65, 'F');
+
+        doc.setTextColor(255, 255, 255);
+        doc.setFontSize(16);
+        doc.setFont('helvetica', 'bold');
+        doc.text('TrustVendor | Individual Compliance Dossier', 40, 34);
+
+        doc.setFontSize(9);
+        doc.setFont('helvetica', 'normal');
+        doc.setTextColor(203, 213, 225);
+        doc.text(`Official Regulatory Report • Exported: ${new Date().toLocaleString()} • Project ID: PST_PD_116`, 40, 50);
+
+        // Vendor Overview Box
+        doc.setFillColor(248, 250, 252);
+        doc.roundedRect(40, 80, doc.internal.pageSize.getWidth() - 80, 95, 4, 4, 'F');
+
+        doc.setTextColor(15, 23, 42);
+        doc.setFontSize(13);
+        doc.setFont('helvetica', 'bold');
+        doc.text(`${vendor.name || 'Vendor Organization'} (${vendor.id || 'N/A'})`, 55, 102);
+
+        doc.setFontSize(8.5);
+        doc.setFont('helvetica', 'normal');
+        doc.setTextColor(71, 85, 105);
+
+        const col1X = 55;
+        const col2X = 220;
+        const col3X = 400;
+
+        doc.text(`DBA: ${vendor.dba || 'None'}`, col1X, 120);
+        doc.text(`Industry: ${vendor.category || 'General'}`, col1X, 135);
+        doc.text(`EIN / Tax ID: ${vendor.ein || 'N/A'}`, col1X, 150);
+
+        doc.text(`Compliance Status: ${vendor.status || 'Pending'}`, col2X, 120);
+        doc.text(`Risk Tier: ${vendor.tier || 'Tier 2'}`, col2X, 135);
+        doc.text(`Submission Date: ${vendor.submissionDate ? new Date(vendor.submissionDate).toLocaleDateString() : 'N/A'}`, col2X, 150);
+
+        doc.text(`Contact: ${vendor.email || 'N/A'}`, col3X, 120);
+        doc.text(`Phone: ${vendor.phone || 'N/A'}`, col3X, 135);
+        doc.text(`Signatory: ${vendor.signatory || 'Authorized Representative'}`, col3X, 150);
+
+        // Compliance Documents Section
+        doc.setFontSize(11);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(15, 23, 42);
+        doc.text('Certified Compliance Document Stack', 40, 200);
+
+        const docRows = (vendor.docs || []).map(d => {
+          const isExp = isDateExpired(d.expDate);
+          return [
+            d.docName || d.docTitle || d.docId || 'Document',
+            d.size || 'Quota-Safe Stub',
+            d.expDate || 'N/A',
+            isExp ? 'EXPIRED' : 'VALID',
+            d.importance || 'Medium',
+            d.docStatus || 'Under Review'
+          ];
+        });
+
+        if (typeof doc.autoTable === 'function') {
+          doc.autoTable({
+            startY: 210,
+            head: [['Document Name / Certification', 'File Size', 'Expiration Date', 'Validity', 'Importance', 'Approval Status']],
+            body: docRows.length ? docRows : [['No documents submitted', '-', '-', '-', '-', '-']],
+            theme: 'grid',
+            headStyles: {
+              fillColor: [30, 41, 59],
+              textColor: [255, 255, 255],
+              fontSize: 8.5,
+              fontStyle: 'bold'
+            },
+            styles: {
+              fontSize: 8,
+              cellPadding: 6,
+              textColor: [15, 23, 42]
+            },
+            alternateRowStyles: {
+              fillColor: [248, 250, 252]
+            },
+            margin: { left: 40, right: 40 }
+          });
+        }
+
+        // Footer & Signatures
+        const finalY = doc.lastAutoTable ? doc.lastAutoTable.finalY + 40 : 360;
+        doc.setDrawColor(203, 213, 225);
+        doc.line(40, finalY, doc.internal.pageSize.getWidth() - 40, finalY);
+
+        doc.setFontSize(8);
+        doc.setFont('helvetica', 'italic');
+        doc.setTextColor(100, 116, 139);
+        doc.text('I hereby certify that this compliance dossier has been reviewed in accordance with corporate procurement governance standards.', 40, finalY + 18);
+
+        doc.setFont('helvetica', 'normal');
+        doc.text(`Authorized Reviewer: ${vendor.assignedManager || 'Procurement Management Lead'}`, 40, finalY + 34);
+        doc.text(`Verification Timestamp: ${new Date().toISOString()}`, 360, finalY + 34);
+
+        doc.save(filename);
+        showSuccessToast(`Exported single vendor dossier for "${vendor.name}" (${filename}).`, 'Dossier PDF Ready');
+        return;
+      }
+    } catch (err) {
+      console.warn('Individual PDF generation error, falling back to CSV:', err);
+    }
+
+    exportSingleVendorCSV(vendor);
+  }
+
+  /**
+   * Generates and downloads an individual compliance dossier CSV for a single vendor.
+   * @param {object} vendor 
+   */
+  function exportSingleVendorCSV(vendor) {
+    if (!vendor) return;
+    const filename = `Dossier_${vendor.id || 'Vendor'}_${(vendor.name || '').replace(/[^a-zA-Z0-9]/g, '_')}.csv`;
+
+    const lines = [
+      `"TrustVendor Individual Compliance Dossier"`,
+      `"Export Date","${new Date().toISOString()}"`,
+      `"Vendor ID","${vendor.id || ''}"`,
+      `"Company Legal Name","${(vendor.name || '').replace(/"/g, '""')}"`,
+      `"DBA","${(vendor.dba || '').replace(/"/g, '""')}"`,
+      `"Category","${vendor.category || ''}"`,
+      `"EIN","${vendor.ein || ''}"`,
+      `"Compliance Status","${vendor.status || ''}"`,
+      `"Risk Tier","${vendor.tier || ''}"`,
+      `"Corporate Email","${vendor.email || ''}"`,
+      `"Phone","${vendor.phone || ''}"`,
+      `"Address","${(vendor.address || '').replace(/"/g, '""')}"`,
+      `"Signatory","${vendor.signatory || ''}"`,
+      `"Progress Percent","${vendor.progressPercent || 0}%"`,
+      `""`,
+      `"COMPLIANCE DOCUMENTS"`,
+      `"Document ID","Document Name","File Size","Expiration Date","Importance","Status","Revision Note"`
+    ];
+
+    (vendor.docs || []).forEach(d => {
+      lines.push([
+        `"${d.docId || ''}"`,
+        `"${(d.docName || '').replace(/"/g, '""')}"`,
+        `"${d.size || ''}"`,
+        `"${d.expDate || ''}"`,
+        `"${d.importance || 'Medium'}"`,
+        `"${d.docStatus || ''}"`,
+        `"${(d.revisionReason || '').replace(/"/g, '""')}"`
+      ].join(','));
+    });
+
+    const blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+
+    showSuccessToast(`Exported dossier for "${vendor.name}" to CSV.`, 'CSV Ready');
+  }
+
+  /**
    * Automated Expiration Toast Alert Engine (Week 3 Deliverable - PST_PD_116)
    * Scans vendors in LocalDB and generates staggered Bootstrap 5 Toast notifications:
    * 1. Expired documents (< 0 days): Critical Red Danger Toast (enforcing conservative Blocked downgrade)
@@ -3138,6 +3319,8 @@
   window.PortalUI.openDocPreview = openDocPreview;
   window.PortalUI.updateVendorStatusTracker = updateVendorStatusTracker;
   window.PortalUI.generateExecutivePDF = generateExecutivePDF;
+  window.PortalUI.exportSingleVendorPDF = exportSingleVendorPDF;
+  window.PortalUI.exportSingleVendorCSV = exportSingleVendorCSV;
   window.PortalUI.runAutomatedExpirationAlertScanner = runAutomatedExpirationAlertScanner;
   window.PortalUI.resetFilters = resetAllFilters;
   window.PortalUI.isDateExpired = isDateExpired;
