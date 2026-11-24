@@ -33,7 +33,23 @@
       <!-- =====================================================================
            VIEW PANEL 1: #view-auth (Role Selection / Interactive Login View)
            ===================================================================== -->
-      <section id="view-auth" class="portal-view-container min-vh-100 d-flex flex-column justify-content-center py-5" aria-label="Authentication Portal">
+      <section id="view-auth" class="portal-view-container min-vh-100 d-flex flex-column justify-content-center py-5 position-relative" aria-label="Authentication Portal">
+        
+        <!-- Environment Stage Toggle Switcher (Top-Right of Login Screen) -->
+        <div class="position-absolute top-0 end-0 p-3 p-md-4 d-flex align-items-center gap-2" style="z-index: 1050;">
+          <div class="bg-white border rounded-pill shadow-sm px-3 py-1 d-flex align-items-center gap-2">
+            <span class="badge rounded-pill bg-success-subtle text-success border border-success-subtle small fw-bold" id="modeIndicatorBadge">
+              <i class="bi bi-shield-check me-1"></i> Production Mode
+            </span>
+            <div class="form-check form-switch m-0 d-flex align-items-center p-0">
+              <input class="form-check-input m-0" type="checkbox" role="switch" id="toggleDemoMode" style="cursor: pointer; width: 2.3em; height: 1.2em; float: none;" aria-label="Switch between Production and Demo stage">
+            </div>
+            <label class="form-check-label small fw-semibold text-secondary mb-0" for="toggleDemoMode" style="cursor: pointer; user-select: none;">
+              <i class="bi bi-flask text-primary me-1"></i> Demo Stage
+            </label>
+          </div>
+        </div>
+
         <div class="container" style="max-width: 480px;">
           
           <!-- Auth Branding Header -->
@@ -86,7 +102,7 @@
                         <label for="signInPassword" class="form-label small fw-semibold text-secondary mb-0">
                           Password <span class="text-danger">*</span>
                         </label>
-                        <span class="text-muted" style="font-size: 0.72rem;">Root: superadmin@trustvendor.com</span>
+                        <span class="text-muted d-none" id="superAdminHint" style="font-size: 0.72rem;">Demo Root: superadmin@trustvendor.com</span>
                       </div>
                       <div class="input-group">
                         <span class="input-group-text bg-light text-muted"><i class="bi bi-key"></i></span>
@@ -162,13 +178,13 @@
               </div>
             </div>
 
-            <!-- Fast Role Switcher (Pre-configured demo access) -->
-            <div class="bg-light border-top p-3 rounded-bottom">
+            <!-- Fast Role Switcher (Pre-configured demo access - Shown only in Demo Stage) -->
+            <div class="bg-light border-top p-3 rounded-bottom d-none" id="demoPersonaSection">
               <div class="d-flex align-items-center justify-content-between mb-2">
                 <span class="text-muted fw-bold" style="font-size: 0.7rem; letter-spacing: 0.05em; text-transform: uppercase;">
                   <i class="bi bi-key-fill text-secondary me-1"></i> Quick Sign-In
                 </span>
-                <span class="badge bg-white text-muted border" style="font-size: 0.65rem;">Sandbox</span>
+                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle" style="font-size: 0.65rem;">Sandbox Stage</span>
               </div>
               <div class="d-flex flex-wrap gap-1">
                 <button type="button" class="btn btn-white btn-sm border bg-white py-1 px-2 text-dark" data-demo-login="superadmin" style="font-size: 0.74rem;">
@@ -1409,6 +1425,10 @@
           </div>
 
           <div class="list-group list-group-flush small mb-4">
+            <div class="list-group-item px-0 d-flex justify-content-between align-items-center">
+              <span>Environment Stage</span>
+              <span id="settingsModalModeBadge" class="badge bg-success">Production Mode</span>
+            </div>
             <div class="list-group-item px-0 d-flex justify-content-between align-items-center">
               <span>Conservative 1-Expired-Doc Cascade Rule</span>
               <span class="badge bg-success">Active / Enforced</span>
