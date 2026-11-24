@@ -830,8 +830,10 @@
       // 4. Generate dynamic document upload slots based on Manager's requirement schema
       this.generateDynamicUploadSlotsFromSchema(schema, vendorRecord);
 
-      // 5. Update deterministic progress bar calculation
-      this.recalculateVendorProgress(vendorRecord);
+      // 5. Update deterministic progress bar calculation (single source of truth in PortalUI)
+      if (window.PortalUI && typeof window.PortalUI.recalculateProgress === 'function') {
+        window.PortalUI.recalculateProgress();
+      }
 
       // 6. If vendor has existing submitted data, populate status tracker immediately
       if (window.PortalUI && typeof window.PortalUI.updateVendorStatusTracker === 'function') {
@@ -1099,7 +1101,9 @@
 
           window.PortalUI.showSuccessToast(`Quota-safe certificate metadata extracted: ${file.name} (${fileSizeKB})`, 'Document Uploaded');
 
-          this.recalculateVendorProgress();
+          if (window.PortalUI && typeof window.PortalUI.recalculateProgress === 'function') {
+            window.PortalUI.recalculateProgress();
+          }
         };
       });
 
@@ -1160,7 +1164,9 @@
             }
           }
 
-          this.recalculateVendorProgress();
+          if (window.PortalUI && typeof window.PortalUI.recalculateProgress === 'function') {
+            window.PortalUI.recalculateProgress();
+          }
         };
 
         input.onchange = handleExpiryChange;
@@ -1171,98 +1177,11 @@
       const form = document.getElementById('vendorOnboardingForm');
       if (form) {
         form.oninput = () => {
-          this.recalculateVendorProgress();
+          if (window.PortalUI && typeof window.PortalUI.recalculateProgress === 'function') {
+            window.PortalUI.recalculateProgress();
+          }
         };
       }
-    },
-
-    /**
-     * Deterministic 0-100% Onboarding Progress Calculation Math
-     * Synchronized between Vendor view and Manager view
-     */
-    recalculateVendorProgress(vendorRecord = null) {
-      const curUser = window.PortalAuth.getCurrentUser();
-      const vendor = vendorRecord || (curUser ? window.LocalDB.getVendorByUserId(curUser.uid) : null);
-
-      let totalScore = 0;
-
-      // 1. Step 1: Company Profile (Weight: 35%)
-      const name = document.getElementById('vendorLegalName');
-      const ein = document.getElementById('vendorEin');
-      const phone = document.getElementById('vendorPhone');
-      const address = document.getElementById('vendorAddress');
-      const email = document.getElementById('vendorEmail');
-
-      let step1Filled = 0;
-      if (name && name.value.trim()) step1Filled++;
-      if (ein && ein.value.trim()) step1Filled++;
-      if (phone && phone.value.trim()) step1Filled++;
-      if (address && address.value.trim()) step1Filled++;
-      if (email && email.value.trim()) step1Filled++;
-
-      const step1Percent = (step1Filled / 5) * 35;
-      totalScore += step1Percent;
-
-      // 2. Step 2: Compliance Documents (Weight: 45%)
-      const schema = window.LocalDB.getRequirementSchema();
-      const requiredTypes = (schema.customDocumentTypes || []).filter(t => t.mandatory);
-      const totalMandatory = Math.max(requiredTypes.length, schema.requiredDocCount || 3);
-
-      const docs = vendor && vendor.docs ? vendor.docs : [];
-      let validUploadedCount = 0;
-
-      docs.forEach(d => {
-        const isExp = (window.PortalUI && typeof window.PortalUI.isDateExpired === 'function')
-          ? window.PortalUI.isDateExpired(d.expDate)
-          : false;
-        if (d.docName && d.expDate && !isExp && d.docStatus !== 'Revision Requested') {
-          validUploadedCount++;
-        }
-      });
-
-      const step2Percent = Math.min(1, validUploadedCount / totalMandatory) * 45;
-      totalScore += step2Percent;
-
-      // 3. Step 3: Attestation & Signatory (Weight: 20%)
-      const certify = document.getElementById('certifyAgreement');
-      const signatory = document.getElementById('signatoryName');
-
-      let step3Filled = 0;
-      if (certify && certify.checked) step3Filled++;
-      if (signatory && signatory.value.trim()) step3Filled++;
-
-      const step3Percent = (step3Filled / 2) * 20;
-      totalScore += step3Percent;
-
-      const finalProgress = Math.round(totalScore);
-
-      // Update UI Progress Bar
-      const progressBar = document.getElementById('onboardingProgressBar');
-      const progressLabel = document.getElementById('progressPercentLabel');
-
-      if (progressBar) {
-        progressBar.style.width = `${finalProgress}%`;
-        progressBar.textContent = `${finalProgress}% Completed`;
-        progressBar.setAttribute('aria-valuenow', finalProgress);
-
-        if (finalProgress === 100) {
-          progressBar.className = 'progress-bar bg-success progress-bar-striped';
-        } else {
-          progressBar.className = 'progress-bar bg-primary progress-bar-striped progress-bar-animated';
-        }
-      }
-
-      if (progressLabel) {
-        progressLabel.textContent = `${finalProgress}% Completed`;
-      }
-
-      // Persist in LocalDB if active vendor
-      if (vendor && curUser && curUser.role === 'vendor') {
-        vendor.progressPercent = finalProgress;
-        window.LocalDB.saveVendor(vendor);
-      }
-
-      return finalProgress;
     },
 
     /* =========================================================================

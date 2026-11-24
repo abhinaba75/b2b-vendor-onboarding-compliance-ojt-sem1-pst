@@ -820,6 +820,18 @@
       const stepPercent = Math.round(((state.form.currentStep - 1) / (state.form.totalSteps - 1)) * 100);
       stepProgressBar.style.width = `${stepPercent}%`;
     }
+
+    // Persist progressPercent to LocalDB for active vendor so Manager view stays in sync
+    if (window.PortalAuth && window.LocalDB) {
+      const curUser = window.PortalAuth.getCurrentUser();
+      if (curUser && curUser.role === 'vendor') {
+        const vendor = window.LocalDB.getVendorByUserId(curUser.uid);
+        if (vendor && vendor.progressPercent !== percentage) {
+          vendor.progressPercent = percentage;
+          window.LocalDB.saveVendor(vendor);
+        }
+      }
+    }
   }
 
   function bindStepperButtons() {
@@ -1130,6 +1142,16 @@
       return;
     }
 
+    // Reuse authenticated vendor's existing record ID if present to avoid orphan duplicates
+    let existingVendor = null;
+    const curUser = (window.PortalAuth && typeof window.PortalAuth.getCurrentUser === 'function')
+      ? window.PortalAuth.getCurrentUser()
+      : null;
+    if (curUser && window.LocalDB) {
+      existingVendor = (typeof window.LocalDB.getVendorByUserId === 'function' && window.LocalDB.getVendorByUserId(curUser.uid))
+        || (window.LocalDB.getVendors() || []).find(v => v.email && curUser.email && v.email.toLowerCase() === curUser.email.toLowerCase());
+    }
+
     const vendorPayload = {
       id: 'VEN-' + Math.floor(1000 + Math.random() * 9000),
       name: document.getElementById('vendorLegalName')?.value.trim() || 'New Vendor LLC',
@@ -1151,6 +1173,11 @@
         docStatus: 'Pending Review'
       }))
     };
+
+    if (window.LocalDB && typeof window.LocalDB.saveVendor === 'function') {
+      window.LocalDB.saveVendor(vendorPayload);
+    }
+    localStorage.removeItem(VENDOR_DRAFT_KEY);
 
     window.dispatchEvent(new CustomEvent('vendor:form-submit', {
       detail: vendorPayload
@@ -3061,7 +3088,7 @@
 
     vendors.forEach(v => {
       if (v.status === 'Approved' || v.status === 'Compliant') compliant++;
-      else if (v.status === 'Pending Review' || v.status === 'Pending') pending++;
+      else if (v.status === 'Pending Review' || v.status === 'Pending Approval' || v.status === 'Pending') pending++;
       else blocked++;
 
       if (v.tier === 'Tier 1') tier1++;
