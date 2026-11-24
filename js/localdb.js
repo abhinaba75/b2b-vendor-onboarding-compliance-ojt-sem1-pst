@@ -28,18 +28,53 @@
     }
 
     /**
+     * Checks if environment is in Demo/Sandbox mode.
+     * Defaults to false (Production Mode).
+     */
+    isDemoMode() {
+      return localStorage.getItem('tv_environment_mode') === 'demo';
+    }
+
+    /**
+     * Switches environment mode between 'production' and 'demo'.
+     * @param {'production'|'demo'} mode 
+     */
+    setEnvironmentMode(mode) {
+      if (mode === 'demo') {
+        localStorage.setItem('tv_environment_mode', 'demo');
+        this.seedDemoState();
+      } else {
+        localStorage.setItem('tv_environment_mode', 'production');
+        this.seedProductionInitialState();
+      }
+
+      if (typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(new CustomEvent('localdb:mode-changed', { detail: { mode: mode } }));
+      }
+      return mode;
+    }
+
+    /**
      * Initializes the partitioned LocalDB storage engine.
-     * Seeds initial demo data if partitions are empty.
+     * Defaults to clean production mode if uninitialized.
      */
     init() {
       if (this.initialized) return;
 
-      if (!localStorage.getItem(PARTITIONS.SETTINGS)) {
-        this.seedInitialState();
+      const currentMode = localStorage.getItem('tv_environment_mode');
+      if (!currentMode) {
+        localStorage.setItem('tv_environment_mode', 'production');
+        this.seedProductionInitialState();
+      } else if (!localStorage.getItem(PARTITIONS.SETTINGS)) {
+        if (currentMode === 'demo') {
+          this.seedDemoState();
+        } else {
+          this.seedProductionInitialState();
+        }
       }
 
       this.initialized = true;
-      console.log('✅ LocalDB Engine initialized with partitioned namespaces: vendors_db, audit_logs, mock_api_cache, system_settings');
+      console.log(`✅ LocalDB Engine initialized in [${this.isDemoMode() ? 'DEMO' : 'PRODUCTION'}] mode with partitioned namespaces.`);
     }
 
     /**
@@ -385,11 +420,95 @@
     }
 
     /* =========================================================================
-       6. INITIAL STATE SEEDING
+       6. INITIAL STATE SEEDING (PRODUCTION VS DEMO / SANDBOX)
        ========================================================================= */
 
+    /**
+     * Seeds initial state based on active environment mode.
+     */
     seedInitialState() {
-      console.log('🌱 Seeding initial state into partitioned LocalDB storage...');
+      if (this.isDemoMode()) {
+        this.seedDemoState();
+      } else {
+        this.seedProductionInitialState();
+      }
+    }
+
+    /**
+     * Seeds clean enterprise production state (zero mock vendors, zero mock users except Root Super Admin)
+     */
+    seedProductionInitialState() {
+      console.log('🏭 Seeding clean enterprise production state into LocalDB storage...');
+
+      // 1. Root Super Admin Account only
+      const productionUsers = [
+        {
+          uid: 'usr_superadmin_01',
+          name: 'Global Enterprise Root Super Admin',
+          email: 'superadmin@trustvendor.com',
+          password: 'SuperAdmin2026!',
+          role: 'superadmin',
+          status: 'APPROVED',
+          company: 'TrustVendor Global Corp',
+          assignedApprover: null,
+          createdAt: new Date().toISOString()
+        }
+      ];
+
+      const productionSettings = {
+        companyName: 'TrustVendor Global Inc.',
+        industry: 'Supply Chain & Procurement',
+        trackId: 'PST_PD_116',
+        batchLevel: '2026 Level 2 (Core)',
+        hardcodedSuperAdmin: {
+          email: 'superadmin@trustvendor.com',
+          password: 'SuperAdmin2026!',
+          company: 'TrustVendor Global Corp'
+        },
+        requirementSchema: {
+          requiredDocCount: 3,
+          submissionDeadline: this.getDefaultDeadlineDate(14),
+          customDocumentTypes: [
+            { id: 'w9_form', title: 'IRS Form W-9 / Taxpayer Identification', mandatory: true, description: 'Signed and dated within current tax year.' },
+            { id: 'cert_insurance', title: 'Commercial General / Carrier Liability Insurance ($1M)', mandatory: true, description: 'Certificate of Insurance with designated corporate entity.' },
+            { id: 'signed_nda', title: 'Corporate Non-Disclosure Agreement (Mutual NDA)', mandatory: true, description: 'Executed bilateral non-disclosure agreement.' },
+            { id: 'quality_safety_cert', title: 'Quality & Regulatory Certificate (ISO 9001 / SOC 2 / DOT)', mandatory: false, description: 'Operational compliance and audit report.' }
+          ]
+        },
+        users: productionUsers,
+        systemVersion: '1.2.0',
+        environmentMode: 'production',
+        seededAt: new Date().toISOString()
+      };
+
+      this.setPartition(PARTITIONS.SETTINGS, productionSettings);
+
+      // 2. Production Vendors DB (Empty array for genuine enterprise use)
+      this.setPartition(PARTITIONS.VENDORS, []);
+
+      // 3. Initial Production Audit Trail
+      const productionAuditLogs = [
+        {
+          id: 'LOG-PROD-001',
+          timestamp: new Date().toISOString(),
+          actor: 'System Authority',
+          role: 'superadmin',
+          action: 'Production Environment Initialized',
+          targetId: 'SYSTEM',
+          details: { mode: 'Production Clean', message: 'Clean production state initialized with empty vendor database.' }
+        }
+      ];
+      this.setPartition(PARTITIONS.AUDIT_LOGS, productionAuditLogs);
+
+      // 4. Production Mock API Cache (Empty)
+      this.setPartition(PARTITIONS.MOCK_CACHE, {});
+    }
+
+    /**
+     * Seeds sandbox demo state (mock vendors, demo personas, sample compliance dossiers)
+     */
+    seedDemoState() {
+      console.log('🧪 Seeding Sandbox / Demo state into partitioned LocalDB storage...');
 
       // 1. System Settings & 4-Tier Chain of Command User Accounts
       const initialUsers = [

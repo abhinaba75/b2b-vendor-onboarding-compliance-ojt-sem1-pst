@@ -23,6 +23,9 @@
       // 1. Initialize LocalDB & Auth
       window.LocalDB.init();
 
+      // 2. Bind Environment Mode Switcher (Production vs Demo/Sandbox)
+      this.bindDemoModeToggle();
+
       // 3. Bind Auth UI (Sign In, Sign Up, Quick Logins)
       this.bindAuthCardUI();
 
@@ -197,6 +200,79 @@
     /* =========================================================================
        2. AUTHENTICATION & LOGIN/SIGNUP UI BINDINGS
        ========================================================================= */
+
+    bindDemoModeToggle() {
+      const toggle = document.getElementById('toggleDemoMode');
+      const modeBadge = document.getElementById('modeIndicatorBadge');
+      const demoSection = document.getElementById('demoPersonaSection');
+      const superAdminHint = document.getElementById('superAdminHint');
+      const settingsBadge = document.getElementById('settingsModalModeBadge');
+
+      const updateUIForMode = (isDemo) => {
+        if (toggle) toggle.checked = isDemo;
+        if (modeBadge) {
+          if (isDemo) {
+            modeBadge.className = 'badge rounded-pill bg-warning-subtle text-warning-emphasis border border-warning-subtle small fw-bold';
+            modeBadge.innerHTML = '<i class="bi bi-flask me-1"></i> Demo / Sandbox';
+          } else {
+            modeBadge.className = 'badge rounded-pill bg-success-subtle text-success border border-success-subtle small fw-bold';
+            modeBadge.innerHTML = '<i class="bi bi-shield-check me-1"></i> Production Mode';
+          }
+        }
+        if (settingsBadge) {
+          if (isDemo) {
+            settingsBadge.className = 'badge bg-warning-subtle text-warning-emphasis border border-warning-subtle';
+            settingsBadge.textContent = 'Sandbox / Demo Stage';
+          } else {
+            settingsBadge.className = 'badge bg-success-subtle text-success border border-success-subtle';
+            settingsBadge.textContent = 'Live Production Mode';
+          }
+        }
+        if (demoSection) {
+          demoSection.classList.toggle('d-none', !isDemo);
+        }
+        if (superAdminHint) {
+          superAdminHint.classList.toggle('d-none', !isDemo);
+        }
+      };
+
+      const isDemo = window.LocalDB.isDemoMode();
+      updateUIForMode(isDemo);
+
+      if (toggle) {
+        toggle.addEventListener('change', (e) => {
+          const isChecked = e.target.checked;
+          const newMode = isChecked ? 'demo' : 'production';
+          window.LocalDB.setEnvironmentMode(newMode);
+          updateUIForMode(isChecked);
+
+          if (isChecked) {
+            window.PortalUI.showToast(
+              'Switched to Sandbox / Demo Stage with sample vendor profiles and quick test logins.',
+              'warning',
+              'Demo Stage Activated'
+            );
+          } else {
+            window.PortalUI.showSuccessToast(
+              'Switched to Live Production Mode. Clean database state initialized with zero sample vendors.',
+              'Production Mode Active'
+            );
+          }
+
+          // Re-render vendor table and refresh KPIs/charts
+          if (window.PortalUI && typeof window.PortalUI.renderVendorTable === 'function') {
+            window.PortalUI.renderVendorTable(window.LocalDB.getVendors());
+          }
+        });
+      }
+
+      const settingsModal = document.getElementById('systemSettingsModal');
+      if (settingsModal) {
+        settingsModal.addEventListener('show.bs.modal', () => {
+          updateUIForMode(window.LocalDB.isDemoMode());
+        });
+      }
+    },
 
     bindAuthCardUI() {
       // 1. Sign In Form

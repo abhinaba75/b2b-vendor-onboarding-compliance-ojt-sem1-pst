@@ -3030,6 +3030,12 @@
       }
     });
 
+    window.addEventListener('localdb:mode-changed', () => {
+      if (window.LocalDB && typeof window.LocalDB.getVendors === 'function') {
+        state.table.allVendors = window.LocalDB.getVendors() || [];
+        refreshUIWithVendors(state.table.allVendors);
+      }
+    });
   }
 
   function refreshUIWithVendors(vendors) {
@@ -3092,6 +3098,15 @@
 
   function seedInitialDemoData() {
     if (window.LocalDB && typeof window.LocalDB.getVendors === 'function') {
+      // In production mode, respect the clean zero-vendor state
+      if (typeof window.LocalDB.isDemoMode === 'function' && !window.LocalDB.isDemoMode()) {
+        state.table.allVendors = window.LocalDB.getVendors() || [];
+        setTimeout(() => {
+          refreshUIWithVendors(state.table.allVendors);
+        }, 80);
+        return;
+      }
+
       const dbVendors = window.LocalDB.getVendors();
       if (dbVendors && dbVendors.length > 0) {
         state.table.allVendors = [...dbVendors];
@@ -3100,6 +3115,15 @@
         }, 80);
         return;
       }
+    }
+
+    // Guard: If in production mode, never seed fallback sample data
+    if (window.LocalDB && typeof window.LocalDB.isDemoMode === 'function' && !window.LocalDB.isDemoMode()) {
+      state.table.allVendors = [];
+      setTimeout(() => {
+        refreshUIWithVendors(state.table.allVendors);
+      }, 80);
+      return;
     }
 
     const initialSeedVendors = [
