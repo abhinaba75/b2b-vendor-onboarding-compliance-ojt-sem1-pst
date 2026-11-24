@@ -723,7 +723,7 @@
                                     <input type="text" class="form-control" id="vendorEin" placeholder="XX-XXXXXXX" pattern="^(\d{2}-?\d{7})$" required>
                                     <button class="btn btn-outline-primary" type="button" id="btnVerifyEin">
                                       <span class="spinner-border spinner-border-sm d-none me-1" id="einSpinner" role="status" aria-hidden="true"></span>
-                                      <span>Verify EIN</span>
+                                      <span>Format Check</span>
                                     </button>
                                   </div>
                                   <div class="invalid-feedback">Action Required: Valid 9-digit EIN required (XX-XXXXXXX).</div>
@@ -816,7 +816,7 @@
                                   <label for="attestationDate" class="form-label">
                                     Attestation Date
                                   </label>
-                                  <input type="text" class="form-control bg-light" id="attestationDate" readonly value="Today">
+                                  <input type="text" class="form-control bg-light" id="attestationDate" readonly value="">
                                 </div>
                               </div>
                             </div>
@@ -889,7 +889,7 @@
                   </li>
                   <li class="nav-item" role="presentation">
                     <button class="nav-link btn-sm" id="mgrTabApprovalsBtn" data-bs-toggle="pill" data-bs-target="#mgrTabApprovalsPane" type="button" role="tab" aria-controls="mgrTabApprovalsPane" aria-selected="false">
-                      <i class="bi bi-person-check me-1"></i> 2. Vendor Sign-Up Approvals
+                      <i class="bi bi-people me-1"></i> 2. Vendor Management
                       <span class="badge bg-danger ms-1" id="managerPendingVendorCountBadge">0</span>
                     </button>
                   </li>
@@ -1044,7 +1044,7 @@
                           <select id="filterStatus" class="form-select form-select-sm" aria-label="Filter by Compliance Status">
                             <option value="all">Status: All</option>
                             <option value="Approved">Approved</option>
-                            <option value="Pending">Pending</option>
+                            <option value="Pending">Pending Review</option>
                             <option value="Blocked">Blocked</option>
                           </select>
                         </div>

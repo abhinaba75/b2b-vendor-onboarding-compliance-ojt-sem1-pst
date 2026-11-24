@@ -779,3 +779,28 @@ textarea:focus-visible,
 .timeline-item.dot-danger .timeline-dot::after {
   background-color: var(--portal-danger);
 }
+
+/* Skeleton Loading Placeholders & Navigation Highlight */
+.skeleton-row td {
+  padding-top: 0.9rem;
+  padding-bottom: 0.9rem;
+}
+
+.nav-section-highlight {
+  animation: sectionPulseHighlight 1.4s ease-out;
+}
+
+@keyframes sectionPulseHighlight {
+  0% {
+    box-shadow: 0 0 0 0 rgba(13, 110, 253, 0.35);
+    border-radius: 0.5rem;
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(13, 110, 253, 0.12);
+    border-radius: 0.5rem;
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(13, 110, 253, 0);
+    border-radius: 0.5rem;
+  }
+}

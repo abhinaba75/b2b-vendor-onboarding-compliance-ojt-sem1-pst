@@ -411,11 +411,65 @@
   /* ==========================================================================
      4. MULTI-STEP DYNAMIC FORM & PROGRESS BAR (setStep, renderUploadRows)
      ========================================================================== */
+  const VENDOR_DRAFT_KEY = 'tv_vendor_draft';
+
+  function updateAttestationDateField() {
+    const attestDateField = document.getElementById('attestationDate');
+    if (attestDateField) {
+      attestDateField.value = new Date().toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+      });
+    }
+  }
+
+  function bindVendorDraftPersistence() {
+    const form = document.getElementById('vendorOnboardingForm');
+    if (!form) return;
+
+    const draftFieldIds = [
+      'vendorLegalName', 'vendorDba', 'vendorCategory', 'vendorEin',
+      'vendorEmail', 'vendorPhone', 'vendorAddress', 'signatoryName'
+    ];
+
+    // Restore saved draft if fields are empty
+    try {
+      const saved = JSON.parse(localStorage.getItem(VENDOR_DRAFT_KEY) || '{}');
+      draftFieldIds.forEach(id => {
+        const el = document.getElementById(id);
+        if (el && saved[id] && !el.value) {
+          el.value = saved[id];
+        }
+      });
+    } catch (e) {
+      // Ignore malformed draft
+    }
+
+    let draftTimer = null;
+    const saveDraftDebounced = () => {
+      clearTimeout(draftTimer);
+      draftTimer = setTimeout(() => {
+        const payload = {};
+        draftFieldIds.forEach(id => {
+          const el = document.getElementById(id);
+          if (el && el.value) payload[id] = el.value;
+        });
+        localStorage.setItem(VENDOR_DRAFT_KEY, JSON.stringify(payload));
+      }, 500);
+    };
+
+    form.addEventListener('input', saveDraftDebounced);
+    form.addEventListener('change', saveDraftDebounced);
+  }
+
   function bindVendorFormControls() {
     bindStepperButtons();
     bindCategoryChange();
     bindEinVerification();
     bindRealTimeProgressListeners();
+    bindVendorDraftPersistence();
+    updateAttestationDateField();
     renderUploadRows(state.form.selectedCategory);
     updateStepperUI();
     recalculateProgress();
@@ -723,10 +777,10 @@
 
         if (statusBadge) {
           statusBadge.className = 'badge bg-success-subtle text-success border border-success-subtle py-1 px-2 mt-1 d-inline-block';
-          statusBadge.innerHTML = '<i class="bi bi-patch-check-fill text-success me-1"></i> Verified Active (IRS BMF)';
+          statusBadge.innerHTML = '<i class="bi bi-check-circle-fill text-success me-1"></i> Format Valid (IRS Syntax)';
         }
 
-        showSuccessToast('Federal EIN verified active against IRS Business Master File.', 'EIN Confirmed');
+        showSuccessToast('EIN format validated (XX-XXXXXXX). Full IRS verification will occur during compliance review.', 'EIN Format Valid');
         recalculateProgress();
 
         window.dispatchEvent(new CustomEvent('vendor:ein-verified', {
@@ -1929,11 +1983,13 @@
 
     const elTotal = document.getElementById('kpiTotalVendors');
     const elCompliant = document.getElementById('kpiCompliant');
+    const elPending = document.getElementById('kpiPending');
     const elExpiring = document.getElementById('kpiExpiringSoon');
     const elBlocked = document.getElementById('kpiBlocked');
 
     if (elTotal && kpiData.total !== undefined) elTotal.textContent = kpiData.total;
     if (elCompliant && kpiData.compliant !== undefined) elCompliant.textContent = kpiData.compliant;
+    if (elPending && kpiData.pending !== undefined) elPending.textContent = kpiData.pending;
     if (elExpiring && kpiData.expiringSoon !== undefined) elExpiring.textContent = kpiData.expiringSoon;
     if (elBlocked && kpiData.blocked !== undefined) elBlocked.textContent = kpiData.blocked;
   }
@@ -2439,7 +2495,7 @@
       data: {
         labels: ['Approved / Compliant', 'Pending Review', 'Blocked / Action Required'],
         datasets: [{
-          data: [12, 5, 2],
+          data: [0, 0, 0],
           backgroundColor: ['#198754', '#FFC107', '#DC3545'],
           borderColor: '#FFFFFF',
           borderWidth: 2,
@@ -2494,7 +2550,7 @@
         ],
         datasets: [{
           label: 'Registered Vendors',
-          data: [2, 6, 11, 5, 6, 4, 4],
+          data: [0, 0, 0, 0, 0, 0, 0],
           backgroundColor: [
             'rgba(220, 53, 69, 0.88)',   // Tier 1: Red
             'rgba(255, 193, 7, 0.88)',   // Tier 2: Amber
@@ -2597,10 +2653,10 @@
           }
         });
 
-        const dispatched = window.dispatchEvent(exportEvent);
+        const notCancelled = window.dispatchEvent(exportEvent);
 
         setTimeout(() => {
-          if (dispatched) {
+          if (notCancelled) {
             fallbackExportCSV(currentData);
           }
           btnCsv.disabled = false;
@@ -3255,6 +3311,12 @@
     const container = document.getElementById('portalToastContainer');
     if (!container) return;
 
+    // Cap visible toasts at 5 to prevent infinite stacking
+    const existingToasts = container.querySelectorAll('.toast');
+    if (existingToasts.length >= 5) {
+      existingToasts[0].remove();
+    }
+
     const toastId = 'toast_' + Date.now();
     let borderClass = 'toast-info';
     let iconClass = 'bi-info-circle-fill text-primary';
@@ -3269,6 +3331,11 @@
       borderClass = 'toast-warning';
       iconClass = 'bi-exclamation-triangle-fill text-warning';
     }
+
+    const settings = (window.LocalDB && typeof window.LocalDB.getSystemSettings === 'function')
+      ? window.LocalDB.getSystemSettings()
+      : { toastDelayMs: 4500 };
+    const toastDelay = parseInt(settings.toastDelayMs || 4500, 10);
 
     const toastHtml = `
       <div id="${toastId}" class="toast portal-toast ${borderClass} bg-white mb-2 shadow-lg" role="alert" aria-live="assertive" aria-atomic="true" data-bs-delay="4500">
@@ -3327,16 +3394,23 @@
     return !isNaN(exp) && exp < Date.now();
   }
 
-  function setupA11yKeyboardTraps() {
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
-        const openModal = document.querySelector('.modal.show');
-        if (openModal) {
-          const bsModal = bootstrap.Modal.getInstance(openModal);
-          if (bsModal) bsModal.hide();
-        }
-      }
-    });
+  function showTableSkeleton(rows = 4) {
+    const tbody = document.getElementById('vendorTableBody');
+    if (!tbody) return;
+    let html = '';
+    for (let i = 0; i < rows; i++) {
+      html += `
+        <tr class="skeleton-row placeholder-glow">
+          <td><span class="placeholder col-8 rounded"></span></td>
+          <td><span class="placeholder col-6 rounded"></span></td>
+          <td><span class="placeholder col-5 rounded"></span></td>
+          <td><span class="placeholder col-7 rounded"></span></td>
+          <td><span class="placeholder col-6 rounded"></span></td>
+          <td><span class="placeholder col-4 rounded"></span></td>
+        </tr>
+      `;
+    }
+    tbody.innerHTML = html;
   }
 
   /* ==========================================================================
@@ -3346,6 +3420,8 @@
   window.PortalUI.selectRole = selectRole;
   window.PortalUI.setInteractiveAuthRole = setInteractiveAuthRole;
   window.PortalUI.setStep = setStep;
+  window.PortalUI.recalculateProgress = recalculateProgress;
+  window.PortalUI.showTableSkeleton = showTableSkeleton;
   window.PortalUI.renderUploadRows = renderUploadRows;
   window.PortalUI.renderVendorTable = renderVendorTable;
   window.PortalUI.updateKPIs = updateKPIs;
