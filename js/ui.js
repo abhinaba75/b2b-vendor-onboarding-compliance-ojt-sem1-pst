@@ -304,16 +304,6 @@
         selectRole(role, true);
       });
     });
-
-    document.querySelectorAll('[data-action-logout]').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        e.preventDefault();
-        sessionStorage.removeItem('portal_user_role');
-        state.currentRole = null;
-        switchMainView('auth');
-        showToast('Signed out of active portal session.', 'info', 'Session Ended');
-      });
-    });
   }
 
   function bindSidebarNavigation() {
@@ -1497,7 +1487,7 @@
       const target = state.table.statusFilter;
       list = list.filter(v => {
         if (target === 'Approved') return v.status === 'Approved' || v.status === 'Compliant';
-        if (target === 'Pending') return v.status === 'Pending' || v.status === 'Pending Review' || v.status === 'Under Review';
+        if (target === 'Pending') return v.status === 'Pending' || v.status === 'Pending Review' || v.status === 'Pending Approval' || v.status === 'Under Review';
         if (target === 'Blocked') return v.status === 'Blocked' || v.status === 'Expired' || v.status === 'Action Required';
         return v.status === target;
       });
@@ -3103,7 +3093,7 @@
       const hasExpiring = (v.docs || []).some(d => {
         if (!d.expDate) return false;
         const diff = new Date(d.expDate).getTime() - now;
-        return diff > 0 && diff <= thirtyDaysMs;
+        return diff > 0 && diff <= warningMs;
       });
 
       if (hasExpiring) expiringSoon++;

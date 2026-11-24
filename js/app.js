@@ -49,12 +49,12 @@
       // 8. Bind global teammate custom events
       this.bindTeammateEventBridge();
 
-      // 9. Bind logout buttons
-      document.querySelectorAll('[data-action-logout]').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-          e.preventDefault();
-          this.handleSignOut();
-        });
+      // 11. Bind logout buttons via event delegation (handles dynamically rendered buttons)
+      document.addEventListener('click', (e) => {
+        const logoutBtn = e.target.closest('[data-action-logout]');
+        if (!logoutBtn) return;
+        e.preventDefault();
+        this.handleSignOut();
       });
     },
 
@@ -315,6 +315,84 @@
 
       // 2. Sign Up Form
       const signUpForm = document.getElementById('authSignUpForm');
+      const roleSelectEl = document.getElementById('signUpRole');
+      const adminCompanyGroup = document.getElementById('signUpAdminCompanyGroup');
+      const adminCompanyInput = document.getElementById('signUpCompany');
+      const vendorCompanyGroup = document.getElementById('signUpVendorCompanyGroup');
+      const vendorBusinessInput = document.getElementById('signUpVendorBusinessName');
+      const targetCompanyGroup = document.getElementById('signUpTargetCompanyGroup');
+      const targetCompanySelect = document.getElementById('signUpTargetCompany');
+      const targetCompanyHelp = document.getElementById('signUpTargetCompanyHelp');
+      const noCompanyAlert = document.getElementById('signUpNoCompanyAlert');
+      const signUpSubmitBtn = document.getElementById('btnSignUpSubmit');
+
+      const updateSignUpRoleUI = () => {
+        if (!roleSelectEl) return;
+        const selectedRole = roleSelectEl.value;
+        const approvedCompanies = (window.LocalDB && typeof window.LocalDB.getApprovedCompanies === 'function')
+          ? window.LocalDB.getApprovedCompanies()
+          : [];
+
+        if (targetCompanySelect) {
+          const prevVal = targetCompanySelect.value;
+          if (approvedCompanies.length > 0) {
+            targetCompanySelect.innerHTML = `<option value="">-- Select Approved Company --</option>` +
+              approvedCompanies.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+            if (prevVal && approvedCompanies.some(c => c.id === prevVal)) {
+              targetCompanySelect.value = prevVal;
+            } else if (approvedCompanies.length === 1) {
+              targetCompanySelect.value = approvedCompanies[0].id;
+            }
+            targetCompanySelect.disabled = false;
+          } else {
+            targetCompanySelect.innerHTML = `<option value="">No approved companies registered yet</option>`;
+            targetCompanySelect.disabled = true;
+          }
+        }
+
+        if (selectedRole === 'admin') {
+          if (adminCompanyGroup) adminCompanyGroup.classList.remove('d-none');
+          if (adminCompanyInput) adminCompanyInput.required = true;
+          if (vendorCompanyGroup) vendorCompanyGroup.classList.add('d-none');
+          if (vendorBusinessInput) vendorBusinessInput.required = false;
+          if (targetCompanyGroup) targetCompanyGroup.classList.add('d-none');
+          if (targetCompanySelect) targetCompanySelect.required = false;
+          if (noCompanyAlert) noCompanyAlert.classList.add('d-none');
+          if (signUpSubmitBtn) signUpSubmitBtn.disabled = false;
+        } else {
+          if (adminCompanyGroup) adminCompanyGroup.classList.add('d-none');
+          if (adminCompanyInput) adminCompanyInput.required = false;
+          if (targetCompanyGroup) targetCompanyGroup.classList.remove('d-none');
+          if (targetCompanySelect) targetCompanySelect.required = true;
+
+          if (selectedRole === 'vendor') {
+            if (vendorCompanyGroup) vendorCompanyGroup.classList.remove('d-none');
+            if (vendorBusinessInput) vendorBusinessInput.required = true;
+            if (targetCompanyHelp) targetCompanyHelp.textContent = 'Select the approved Operations Admin company you want to sign up under.';
+          } else {
+            if (vendorCompanyGroup) vendorCompanyGroup.classList.add('d-none');
+            if (vendorBusinessInput) vendorBusinessInput.required = false;
+            if (targetCompanyHelp) targetCompanyHelp.textContent = 'Select the approved Operations Admin company you will manage.';
+          }
+
+          const hasCompanies = approvedCompanies.length > 0;
+          if (noCompanyAlert) noCompanyAlert.classList.toggle('d-none', hasCompanies);
+          if (signUpSubmitBtn) signUpSubmitBtn.disabled = !hasCompanies;
+        }
+      };
+
+      if (roleSelectEl) {
+        roleSelectEl.addEventListener('change', updateSignUpRoleUI);
+      }
+      const signUpTabBtn = document.getElementById('authTabSignUpBtn');
+      if (signUpTabBtn) {
+        signUpTabBtn.addEventListener('shown.bs.tab', updateSignUpRoleUI);
+      }
+      ['companies:updated', 'localdb:mode-changed', 'localdb:state-imported'].forEach(evtName => {
+        window.addEventListener(evtName, updateSignUpRoleUI);
+      });
+      updateSignUpRoleUI();
+
       if (signUpForm) {
         signUpForm.addEventListener('submit', async (e) => {
           e.preventDefault();
@@ -322,7 +400,6 @@
           const emailInput = document.getElementById('signUpEmail');
           const passwordInput = document.getElementById('signUpPassword');
           const roleSelect = document.getElementById('signUpRole');
-          const companyInput = document.getElementById('signUpCompany');
           const categorySelect = document.getElementById('signUpCategory');
           const submitBtn = document.getElementById('btnSignUpSubmit');
           const spinner = document.getElementById('signUpSpinner');
@@ -344,6 +421,10 @@
               company: companyInput.value,
               category: categorySelect ? categorySelect.value : 'Logistics / Freight'
             });
+
+            signUpForm.reset();
+            signUpForm.classList.remove('was-validated');
+            updateSignUpRoleUI();
 
             window.PortalUI.showToast(
               `Registration submitted! Your account is routed to ${newUser.assignedApproverRole.toUpperCase()} for approval.`,
@@ -454,7 +535,6 @@
             </button>
           </div>
         `;
-        pendingCard.querySelector('[data-action-logout]').addEventListener('click', () => this.handleSignOut());
       }
     },
 

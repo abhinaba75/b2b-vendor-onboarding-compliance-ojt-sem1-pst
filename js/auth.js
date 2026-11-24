@@ -92,6 +92,22 @@
        ========================================================================= */
 
     /**
+     * Hashes a password with SHA-256 via Web Crypto API (falls back to plaintext if unavailable).
+     * @param {string} pw
+     * @returns {Promise<string>}
+     */
+    async hashPassword(pw) {
+      if (window.crypto && window.crypto.subtle && typeof TextEncoder !== 'undefined') {
+        const encoded = new TextEncoder().encode(pw);
+        const hash = await window.crypto.subtle.digest('SHA-256', encoded);
+        return 'sha256:' + Array.from(new Uint8Array(hash))
+          .map(b => b.toString(16).padStart(2, '0'))
+          .join('');
+      }
+      return pw;
+    }
+
+    /**
      * Signs in user with Email and Password
      * Includes Hard-Coded Super Admin Credential Interceptor
      * Runs completely offline via partitioned LocalDB identity engine
@@ -142,8 +158,17 @@
         throw new Error('No registered account found with this email address. Please sign up first.');
       }
 
-      if (existingUser.password && existingUser.password !== cleanPassword) {
-        throw new Error('Invalid password. Please check your credentials and try again.');
+      if (existingUser.password) {
+        const hashedInput = await this.hashPassword(cleanPassword);
+        const matchesPlain = existingUser.password === cleanPassword;
+        const matchesHash = existingUser.password === hashedInput;
+        if (!matchesPlain && !matchesHash) {
+          throw new Error('Invalid password. Please check your credentials and try again.');
+        }
+      }
+
+      if (existingUser.status === 'SUSPENDED') {
+        throw new Error('This account has been suspended by administration. Contact your supervisor for reinstatement.');
       }
 
       // User exists and password matches
@@ -238,7 +263,7 @@
           email: cleanEmail,
           phone: phone,
           address: '',
-          status: 'Pending Approval', // Awaiting manager approval to unlock onboarding
+          status: 'Pending Review', // Awaiting manager approval to unlock onboarding
           tier: 'Tier 2',
           assignedManager: routing.approverEmail,
           submissionDate: new Date().toISOString(),
