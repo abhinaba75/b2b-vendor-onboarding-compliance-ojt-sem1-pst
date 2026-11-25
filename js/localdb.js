@@ -227,7 +227,15 @@
        ========================================================================= */
 
     getSystemSettings() {
-      return this.getPartition(PARTITIONS.SETTINGS, {});
+      const defaults = {
+        companyName: 'TrustVendor Global Inc.',
+        expiryWarningDays: 30,
+        enforceExpiredCascade: true,
+        maxFileSizeMB: 5,
+        enableExpiryToasts: true,
+        toastDelayMs: 4500
+      };
+      return { ...defaults, ...this.getPartition(PARTITIONS.SETTINGS, {}) };
     }
 
     updateSystemSettings(updates) {
@@ -284,6 +292,82 @@
       users[idx] = { ...users[idx], ...updates, updatedAt: new Date().toISOString() };
       this.saveUsers(users);
       return users[idx];
+    }
+
+    deleteUser(uid) {
+      const users = this.getUsers();
+      const target = users.find(u => u.uid === uid) || null;
+      if (!target) return false;
+      const remaining = users.filter(u => u.uid !== uid);
+      this.saveUsers(remaining);
+      return target;
+    }
+
+    /* =========================================================================
+       4B. COMPANIES REGISTRY (Auto-created upon Operations Admin approval)
+       ========================================================================= */
+
+    getCompanies() {
+      const settings = this.getSystemSettings();
+      return settings.companies || [];
+    }
+
+    saveCompanies(companies) {
+      return this.updateSystemSettings({ companies });
+    }
+
+    getApprovedCompanies() {
+      return this.getCompanies()
+        .filter(c => c.status === 'APPROVED')
+        .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+    }
+
+    getCompanyById(companyId) {
+      if (!companyId) return null;
+      return this.getCompanies().find(c => c.id === companyId) || null;
+    }
+
+    getCompanyByName(name) {
+      if (!name) return null;
+      const clean = String(name).trim().toLowerCase();
+      return this.getCompanies().find(c => (c.name || '').trim().toLowerCase() === clean) || null;
+    }
+
+    getCompanyByAdminUid(adminUid) {
+      if (!adminUid) return null;
+      return this.getCompanies().find(c => c.ownerAdminUid === adminUid) || null;
+    }
+
+    saveCompany(company) {
+      const companies = this.getCompanies();
+      const idx = companies.findIndex(c => c.id === company.id);
+      if (idx >= 0) {
+        companies[idx] = { ...companies[idx], ...company, updatedAt: new Date().toISOString() };
+      } else {
+        companies.push({
+          ...company,
+          id: company.id || ('cmp_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4)),
+          createdAt: company.createdAt || new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        });
+      }
+      this.saveCompanies(companies);
+      return companies[idx >= 0 ? idx : companies.length - 1];
+    }
+
+    updateCompany(companyId, updates) {
+      const companies = this.getCompanies();
+      const idx = companies.findIndex(c => c.id === companyId);
+      if (idx === -1) return null;
+      companies[idx] = { ...companies[idx], ...updates, updatedAt: new Date().toISOString() };
+      this.saveCompanies(companies);
+      return companies[idx];
+    }
+
+    deleteCompany(companyId) {
+      const companies = this.getCompanies().filter(c => c.id !== companyId);
+      this.saveCompanies(companies);
+      return true;
     }
 
     /**
@@ -476,8 +560,15 @@
           ]
         },
         users: productionUsers,
+        companies: [],
+        requirementSchemas: {},
         systemVersion: '1.2.0',
         environmentMode: 'production',
+        expiryWarningDays: 30,
+        enforceExpiredCascade: true,
+        maxFileSizeMB: 5,
+        enableExpiryToasts: true,
+        toastDelayMs: 4500,
         seededAt: new Date().toISOString()
       };
 
@@ -561,7 +652,41 @@
           assignedApprover: 'manager@trustvendor.com',
           createdAt: '2026-09-15T10:00:00.000Z'
         },
-        // 5. External Vendor (Pending Approval - For testing approval queues)
+        {
+          uid: 'usr_vendor_vanguard',
+          name: 'Thomas Keller',
+          email: 'vendor-desk@vanguard-ind.com',
+          password: 'Vendor2026!',
+          role: 'vendor',
+          status: 'APPROVED',
+          company: 'Vanguard Industrial Supplies',
+          companyId: 'cmp_tv_ops',
+          targetCompanyName: 'TrustVendor Operations',
+          category: 'Manufacturing / Raw Materials',
+          vendorId: 'VEN-6204',
+          assignedApprover: 'manager@trustvendor.com',
+          assignedApproverEmail: 'manager@trustvendor.com',
+          assignedApproverRole: 'manager',
+          createdAt: '2026-08-01T09:15:00.000Z'
+        },
+        {
+          uid: 'usr_vendor_stratton',
+          name: 'Victoria Stratton',
+          email: 'billing@strattoncross.com',
+          password: 'Vendor2026!',
+          role: 'vendor',
+          status: 'APPROVED',
+          company: 'Stratton & Cross Consulting LLP',
+          companyId: 'cmp_tv_ops',
+          targetCompanyName: 'TrustVendor Operations',
+          category: 'Consulting / Professional Services',
+          vendorId: 'VEN-7108',
+          assignedApprover: 'manager@trustvendor.com',
+          assignedApproverEmail: 'manager@trustvendor.com',
+          assignedApproverRole: 'manager',
+          createdAt: '2026-09-28T16:45:00.000Z'
+        },
+        // 5. External Vendor (Pending Approval under cmp_tv_ops)
         {
           uid: 'usr_vendor_cloudscale',
           name: 'David Chen',
@@ -609,18 +734,18 @@
           password: 'SuperAdmin2026!',
           company: 'TrustVendor Global Corp'
         },
-        requirementSchema: {
-          requiredDocCount: 3,
-          submissionDeadline: this.getDefaultDeadlineDate(14),
-          customDocumentTypes: [
-            { id: 'w9_form', title: 'IRS Form W-9 / Taxpayer Identification', mandatory: true, description: 'Signed and dated within current tax year.' },
-            { id: 'cert_insurance', title: 'Commercial General / Carrier Liability Insurance ($1M)', mandatory: true, description: 'Certificate of Insurance with designated corporate entity.' },
-            { id: 'signed_nda', title: 'Corporate Non-Disclosure Agreement (Mutual NDA)', mandatory: true, description: 'Executed bilateral non-disclosure agreement.' },
-            { id: 'quality_safety_cert', title: 'Quality & Regulatory Certificate (ISO 9001 / SOC 2 / DOT)', mandatory: false, description: 'Operational compliance and audit report.' }
-          ]
+        companies: initialCompanies,
+        requirementSchema: defaultSchema,
+        requirementSchemas: {
+          cmp_tv_ops: defaultSchema
         },
         users: initialUsers,
         systemVersion: '1.2.0',
+        expiryWarningDays: 30,
+        enforceExpiredCascade: true,
+        maxFileSizeMB: 5,
+        enableExpiryToasts: true,
+        toastDelayMs: 4500,
         seededAt: new Date().toISOString()
       };
 
