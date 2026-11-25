@@ -84,7 +84,6 @@
     bindReviewModalActions();
     bindExportButtons();
     bindTeammateCustomEventConsumers();
-    setupA11yKeyboardTraps();
     initCharts();
 
     // Check pre-existing session role
@@ -307,92 +306,72 @@
   }
 
   function bindSidebarNavigation() {
-    const navLinks = document.querySelectorAll('[data-portal-nav]');
-    navLinks.forEach(link => {
-      link.addEventListener('click', (e) => {
-        e.preventDefault();
-        const navTarget = link.getAttribute('data-portal-nav');
-        handleNavClick(navTarget);
+    // Use event delegation so dynamically rendered role nav links always work
+    document.addEventListener('click', (e) => {
+      const link = e.target.closest('[data-portal-nav]');
+      if (!link) return;
+      e.preventDefault();
 
-        navLinks.forEach(l => l.classList.remove('active'));
-        link.classList.add('active');
+      const navTarget = link.getAttribute('data-portal-nav');
+      const tabSelector = link.getAttribute('data-tab-target');
+      const modalSelector = link.getAttribute('data-modal-target');
+      handleNavClick(navTarget, tabSelector, modalSelector);
 
-        const offcanvasEl = document.getElementById('mobileSidebarOffcanvas');
-        if (offcanvasEl) {
-          const bsOffcanvas = bootstrap.Offcanvas.getInstance(offcanvasEl);
-          if (bsOffcanvas) bsOffcanvas.hide();
-        }
-      });
+      if (!modalSelector) {
+        document.querySelectorAll('[data-portal-nav]').forEach(l => {
+          l.classList.toggle('active', l.getAttribute('data-portal-nav') === navTarget);
+        });
+      }
+
+      const offcanvasEl = document.getElementById('mobileSidebarOffcanvas');
+      if (offcanvasEl && typeof bootstrap !== 'undefined') {
+        const bsOffcanvas = bootstrap.Offcanvas.getInstance(offcanvasEl);
+        if (bsOffcanvas) bsOffcanvas.hide();
+      }
+    });
+
+    // Keep sidebar active state synced when user clicks in-page Bootstrap tabs directly
+    document.addEventListener('shown.bs.tab', (e) => {
+      const tabId = e.target && e.target.id ? `#${e.target.id}` : '';
+      if (!tabId) return;
+      const matchingNav = document.querySelector(`[data-tab-target="${tabId}"]`);
+      if (matchingNav) {
+        const targetKey = matchingNav.getAttribute('data-portal-nav');
+        document.querySelectorAll('[data-portal-nav]').forEach(l => {
+          l.classList.toggle('active', l.getAttribute('data-portal-nav') === targetKey);
+        });
+      }
     });
   }
 
-  function handleNavClick(navTarget) {
-    state.currentSection = navTarget;
-    const role = (window.PortalAuth && window.PortalAuth.getCurrentUser() && window.PortalAuth.getCurrentUser().role) 
-      || state.currentRole || 'manager';
+  function highlightNavSection(el) {
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    el.classList.remove('nav-section-highlight');
+    void el.offsetWidth; // trigger reflow for animation replay
+    el.classList.add('nav-section-highlight');
+  }
 
-    if (role === 'superadmin') {
-      if (navTarget === 'dashboard') {
-        const viewEl = document.getElementById('view-superadmin');
-        if (viewEl) viewEl.scrollIntoView({ behavior: 'smooth' });
-      } else if (navTarget === 'compliance') {
-        const queueTable = document.getElementById('superAdminQueueTableBody');
-        if (queueTable) queueTable.scrollIntoView({ behavior: 'smooth' });
-      } else if (navTarget === 'analytics') {
-        const kpis = document.getElementById('superAdminKpiPending');
-        if (kpis) kpis.scrollIntoView({ behavior: 'smooth' });
-      } else if (navTarget === 'settings') {
-        const settingsModal = document.getElementById('systemSettingsModal');
-        if (settingsModal) {
-          const bsModal = bootstrap.Modal.getOrCreateInstance(settingsModal);
-          bsModal.show();
-        }
+  function handleNavClick(navTarget, tabSelector = null, modalSelector = null) {
+    state.currentSection = navTarget;
+
+    if (modalSelector) {
+      const modalEl = document.querySelector(modalSelector);
+      if (modalEl && typeof bootstrap !== 'undefined') {
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
       }
-    } else if (role === 'admin') {
-      if (navTarget === 'dashboard') {
-        const viewEl = document.getElementById('view-admin');
-        if (viewEl) viewEl.scrollIntoView({ behavior: 'smooth' });
-      } else if (navTarget === 'compliance') {
-        const mgrQueue = document.getElementById('adminManagerQueueTableBody');
-        if (mgrQueue) mgrQueue.scrollIntoView({ behavior: 'smooth' });
-      } else if (navTarget === 'analytics') {
-        const adminKpi = document.getElementById('adminKpiPendingManagers');
-        if (adminKpi) adminKpi.scrollIntoView({ behavior: 'smooth' });
-      } else if (navTarget === 'settings') {
-        const settingsModal = document.getElementById('systemSettingsModal');
-        if (settingsModal) {
-          const bsModal = bootstrap.Modal.getOrCreateInstance(settingsModal);
-          bsModal.show();
-        }
-      }
-    } else if (role === 'vendor') {
-      if (navTarget === 'dashboard' || navTarget === 'compliance') {
-        const wizardTabBtn = document.getElementById('tabVendorWizardBtn');
-        if (wizardTabBtn) wizardTabBtn.click();
-      } else if (navTarget === 'analytics' || navTarget === 'settings') {
-        const statusTabBtn = document.getElementById('tabVendorStatusBtn');
-        if (statusTabBtn) statusTabBtn.click();
-      }
-    } else {
-      if (navTarget === 'dashboard') {
-        const regTab = document.getElementById('mgrTabRegisterBtn');
-        if (regTab) regTab.click();
-        const tableCard = document.getElementById('managerTableCard');
-        if (tableCard) tableCard.scrollIntoView({ behavior: 'smooth' });
-      } else if (navTarget === 'compliance') {
-        const reqTab = document.getElementById('mgrTabRequirementsBtn');
-        if (reqTab) reqTab.click();
-      } else if (navTarget === 'analytics') {
-        const regTab = document.getElementById('mgrTabRegisterBtn');
-        if (regTab) regTab.click();
-        const chartsSection = document.getElementById('managerAnalyticsSection');
-        if (chartsSection) chartsSection.scrollIntoView({ behavior: 'smooth' });
-      } else if (navTarget === 'settings') {
-        const settingsModal = document.getElementById('systemSettingsModal');
-        if (settingsModal) {
-          const bsModal = bootstrap.Modal.getOrCreateInstance(settingsModal);
-          bsModal.show();
-        }
+      return;
+    }
+
+    if (tabSelector) {
+      const tabBtn = document.querySelector(tabSelector);
+      if (tabBtn && typeof bootstrap !== 'undefined') {
+        bootstrap.Tab.getOrCreateInstance(tabBtn).show();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      } else if (tabBtn) {
+        tabBtn.click();
+        return;
       }
     }
   }

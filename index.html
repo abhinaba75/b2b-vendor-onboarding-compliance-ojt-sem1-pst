@@ -209,10 +209,7 @@
 
           <!-- Enterprise Legal Footer -->
           <div class="text-center mt-4 text-muted" style="font-size: 0.75rem;">
-            &copy; 2026 TrustVendor Technologies Inc. All rights reserved. &bull; 
-            <a href="#" class="text-muted text-decoration-none" onclick="event.preventDefault();">Privacy Policy</a> &bull; 
-            <a href="#" class="text-muted text-decoration-none" onclick="event.preventDefault();">Terms</a> &bull; 
-            <a href="#" class="text-muted text-decoration-none" onclick="event.preventDefault();">Security</a>
+            &copy; 2026 TrustVendor Technologies Inc. &bull; Enterprise B2B Vendor Governance &amp; Compliance Portal
           </div>
 
         </div>
@@ -248,46 +245,26 @@
 
           <hr class="border-secondary opacity-25 my-1">
 
-          <!-- Core Navigation Links: Dashboard, Compliance, Analytics, Settings -->
-          <nav class="nav flex-column flex-grow-1 py-2" aria-label="Sidebar Menu Links">
+          <!-- Role-Scoped Navigation Links (Populated dynamically per active role) -->
+          <nav class="nav flex-column flex-grow-1 py-2" id="sidebarNavList" aria-label="Sidebar Menu Links">
             <div class="text-uppercase text-muted fw-bold small px-3 mb-2" style="font-size:0.7rem; letter-spacing:0.08em;">Navigation</div>
-            
-            <a href="#" class="nav-link active" data-portal-nav="dashboard" id="sideNavDashboard" aria-label="Go to Dashboard">
-              <i class="bi bi-grid-1x2-fill"></i>
-              <span>Dashboard</span>
-            </a>
-
-            <a href="#" class="nav-link" data-portal-nav="compliance" id="sideNavCompliance" aria-label="Go to Compliance Register">
-              <i class="bi bi-shield-lock-fill"></i>
-              <span>Compliance</span>
-            </a>
-
-            <a href="#" class="nav-link" data-portal-nav="analytics" id="sideNavAnalytics" aria-label="Go to Executive Analytics">
-              <i class="bi bi-bar-chart-line-fill"></i>
-              <span>Analytics</span>
-            </a>
-
-            <a href="#" class="nav-link" data-portal-nav="settings" id="sideNavSettings" aria-label="Go to System Settings">
-              <i class="bi bi-gear-wide-connected"></i>
-              <span>Settings</span>
-            </a>
           </nav>
 
-          <!-- Sidebar User Profile Badge & Persona Switcher -->
+          <!-- Sidebar User Profile Badge & Sign Out -->
           <div class="pt-3 border-top border-secondary border-opacity-25">
             <div class="user-profile-badge d-flex align-items-center justify-content-between mb-2">
               <div class="d-flex align-items-center gap-2 overflow-hidden">
                 <div class="user-avatar-circle flex-shrink-0" id="sidebarUserAvatar">MK</div>
                 <div class="text-truncate">
-                  <div class="fw-bold text-white small text-truncate" id="sidebarUserName">Mohd. Maaz Khan</div>
-                  <div class="text-muted small" style="font-size:0.75rem;" id="sidebarUserRole">Sr. Procurement Lead</div>
+                  <div class="fw-bold text-white small text-truncate" id="sidebarUserName">User</div>
+                  <div class="text-muted small" style="font-size:0.75rem;" id="sidebarUserRole">Role</div>
                 </div>
               </div>
             </div>
 
-            <button type="button" class="btn btn-outline-light btn-sm w-100 d-flex align-items-center justify-content-center gap-2 py-1" data-action-logout aria-label="Switch User Role or Logout">
-              <i class="bi bi-arrow-left-right"></i>
-              <span>Switch Role / Logout</span>
+            <button type="button" class="btn btn-outline-light btn-sm w-100 d-flex align-items-center justify-content-center gap-2 py-1" data-action-logout aria-label="Sign Out">
+              <i class="bi bi-box-arrow-right"></i>
+              <span>Sign Out</span>
             </button>
           </div>
         </aside>
@@ -304,25 +281,13 @@
             <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close Mobile Menu"></button>
           </div>
           <div class="offcanvas-body d-flex flex-column p-3">
-            <nav class="nav flex-column flex-grow-1" aria-label="Mobile Navigation Menu">
+            <nav class="nav flex-column flex-grow-1" id="mobileNavList" aria-label="Mobile Navigation Menu">
               <div class="text-uppercase text-muted fw-bold small px-3 mb-2" style="font-size:0.7rem;">Navigation Menu</div>
-              <a href="#" class="nav-link active" data-portal-nav="dashboard">
-                <i class="bi bi-grid-1x2-fill"></i> Dashboard
-              </a>
-              <a href="#" class="nav-link" data-portal-nav="compliance">
-                <i class="bi bi-shield-lock-fill"></i> Compliance
-              </a>
-              <a href="#" class="nav-link" data-portal-nav="analytics">
-                <i class="bi bi-bar-chart-line-fill"></i> Analytics
-              </a>
-              <a href="#" class="nav-link" data-portal-nav="settings">
-                <i class="bi bi-gear-wide-connected"></i> Settings
-              </a>
             </nav>
 
             <div class="pt-3 border-top border-secondary border-opacity-25">
               <button type="button" class="btn btn-outline-light btn-sm w-100 py-2" data-action-logout>
-                <i class="bi bi-arrow-left-right me-1"></i> Switch Role / Logout
+                <i class="bi bi-box-arrow-right me-1"></i> Sign Out
               </button>
             </div>
           </div>
@@ -347,14 +312,14 @@
               </div>
             </div>
 
-            <!-- Role Indicator & Quick Persona Switcher -->
+            <!-- Role Indicator & Sign Out -->
             <div class="d-flex align-items-center gap-2">
               <span id="topbarRoleBadge" class="role-pill role-pill-manager d-none d-sm-inline-flex">
                 <i class="bi bi-shield-check"></i> Procurement Manager
               </span>
 
-              <button type="button" class="btn btn-sm btn-outline-secondary" data-action-logout aria-label="Switch Persona Role">
-                <i class="bi bi-arrow-left-right me-1"></i> Switch Role
+              <button type="button" class="btn btn-sm btn-outline-secondary" data-action-logout aria-label="Sign Out">
+                <i class="bi bi-box-arrow-right me-1"></i> Sign Out
               </button>
             </div>
           </header>

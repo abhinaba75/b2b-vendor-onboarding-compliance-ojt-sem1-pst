@@ -261,6 +261,12 @@ textarea:focus-visible,
   border: 1px solid #BBF7D0;
 }
 
+.role-pill-pending {
+  background-color: #FEF3C7;
+  color: #92400E;
+  border: 1px solid #FDE68A;
+}
+
 /* ==========================================================================
    Cards & Corporate Trust Surfaces
    ========================================================================== */
