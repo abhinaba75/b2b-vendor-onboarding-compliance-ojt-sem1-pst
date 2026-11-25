@@ -91,9 +91,10 @@
         return;
       }
 
-      // Case 2: Authenticated but Account PENDING_APPROVAL -> Show Holding Screen
+      // Case 2: Authenticated but Account PENDING_APPROVAL -> Show Holding Screen (no dashboard/settings nav)
       if (user.status === 'PENDING_APPROVAL') {
         if (appShell) appShell.classList.remove('d-none');
+        this.updateSidebarAndTopbarForUser(user, true);
         if (viewPending) {
           viewPending.classList.remove('d-none');
           this.renderPendingHoldingScreen(user);
@@ -102,12 +103,17 @@
         return;
       }
 
-      // Case 3: Account REJECTED -> Show Holding Screen with Rejection details
-      if (user.status === 'REJECTED') {
+      // Case 3: Account REJECTED or SUSPENDED -> Show Holding Screen (no dashboard/settings nav)
+      if (user.status === 'REJECTED' || user.status === 'SUSPENDED') {
         if (appShell) appShell.classList.remove('d-none');
+        this.updateSidebarAndTopbarForUser(user, true);
         if (viewPending) {
           viewPending.classList.remove('d-none');
-          this.renderRejectedHoldingScreen(user);
+          if (user.status === 'SUSPENDED') {
+            this.renderSuspendedHoldingScreen(user);
+          } else {
+            this.renderRejectedHoldingScreen(user);
+          }
         }
         window.scrollTo({ top: 0, behavior: 'smooth' });
         return;
@@ -115,7 +121,7 @@
 
       // Case 4: Approved User -> Show Authenticated App Shell and Role Dashboard
       if (appShell) appShell.classList.remove('d-none');
-      this.updateSidebarAndTopbarForUser(user);
+      this.updateSidebarAndTopbarForUser(user, false);
 
       if (user.role === 'superadmin') {
         if (viewSuperAdmin) viewSuperAdmin.classList.remove('d-none');
@@ -138,7 +144,7 @@
      * Updates Desktop Sidebar and Topbar profile information
      * @param {object} user 
      */
-    updateSidebarAndTopbarForUser(user) {
+    updateSidebarAndTopbarForUser(user, isHoldingState = false) {
       const avatarEl = document.getElementById('sidebarUserAvatar');
       const nameEl = document.getElementById('sidebarUserName');
       const roleTextEl = document.getElementById('sidebarUserRole');
@@ -160,7 +166,13 @@
       let pillClass = 'role-pill-vendor';
       let icon = 'bi-person';
 
-      if (user.role === 'superadmin') {
+      if (isHoldingState) {
+        roleLabel = user.status === 'REJECTED' ? 'Rejected Account' : (user.status === 'SUSPENDED' ? 'Suspended' : 'Pending Review');
+        pillClass = 'role-pill-pending';
+        icon = 'bi-hourglass-split';
+        if (roleTextEl) roleTextEl.textContent = user.company || 'Awaiting Authorization';
+        if (topbarTitle) topbarTitle.textContent = 'Account Authorization Status';
+      } else if (user.role === 'superadmin') {
         roleLabel = 'Super Admin';
         pillClass = 'role-pill-superadmin';
         icon = 'bi-shield-shaded';
@@ -195,6 +207,64 @@
         topbarRoleBadge.className = `role-pill ${pillClass} d-none d-sm-inline-flex`;
         topbarRoleBadge.innerHTML = badgeHtml;
       }
+
+      this.renderRoleNavigation(isHoldingState ? null : user.role);
+    },
+
+    /**
+     * Dynamically renders strictly usable navigation items per role (zero dead placeholders)
+     * @param {string|null} role
+     */
+    renderRoleNavigation(role) {
+      const desktopNav = document.getElementById('sidebarNavList');
+      const mobileNav = document.getElementById('mobileNavList');
+
+      const navMap = {
+        superadmin: [
+          { key: 'sa-overview', icon: 'bi-speedometer2', label: 'Overview & Queues', tabTarget: '#saTabOverviewBtn', active: true },
+          { key: 'sa-users', icon: 'bi-people-fill', label: 'Manage Junior Users', tabTarget: '#saTabUsersBtn' },
+          { key: 'sa-audit', icon: 'bi-journal-text', label: 'Audit Logs', tabTarget: '#saTabAuditBtn' },
+          { key: 'settings', icon: 'bi-gear-wide-connected', label: 'System Settings', modalTarget: '#systemSettingsModal' }
+        ],
+        admin: [
+          { key: 'adm-overview', icon: 'bi-clipboard-check', label: 'Approval Queues', tabTarget: '#admTabOverviewBtn', active: true },
+          { key: 'adm-users', icon: 'bi-people-fill', label: 'Manage Staff & Vendors', tabTarget: '#admTabUsersBtn' },
+          { key: 'adm-audit', icon: 'bi-journal-text', label: 'Audit Activity', tabTarget: '#admTabAuditBtn' },
+          { key: 'settings', icon: 'bi-gear-wide-connected', label: 'System Settings', modalTarget: '#systemSettingsModal' }
+        ],
+        manager: [
+          { key: 'mgr-register', icon: 'bi-table', label: 'Compliance Register', tabTarget: '#mgrTabRegisterBtn', active: true },
+          { key: 'mgr-approvals', icon: 'bi-people', label: 'Vendor Management', tabTarget: '#mgrTabApprovalsBtn' },
+          { key: 'mgr-requirements', icon: 'bi-sliders', label: 'Requirement Builder', tabTarget: '#mgrTabRequirementsBtn' }
+        ],
+        vendor: [
+          { key: 'ven-wizard', icon: 'bi-ui-checks-grid', label: 'Onboarding Wizard', tabTarget: '#tabVendorWizardBtn', active: true },
+          { key: 'ven-status', icon: 'bi-shield-check', label: 'Compliance Status', tabTarget: '#tabVendorStatusBtn' }
+        ]
+      };
+
+      const items = role ? (navMap[role] || []) : [];
+
+      const buildHtml = (headerText) => {
+        if (!items.length) {
+          return `
+            <div class="text-uppercase text-muted fw-bold small px-3 mb-2" style="font-size:0.7rem; letter-spacing:0.08em;">${headerText}</div>
+            <div class="px-3 py-2 text-muted small fst-italic">Restricted until account approval.</div>
+          `;
+        }
+        return `
+          <div class="text-uppercase text-muted fw-bold small px-3 mb-2" style="font-size:0.7rem; letter-spacing:0.08em;">${headerText}</div>
+          ${items.map(item => `
+            <a href="#" class="nav-link ${item.active ? 'active' : ''}" data-portal-nav="${item.key}" ${item.tabTarget ? `data-tab-target="${item.tabTarget}"` : ''} ${item.modalTarget ? `data-modal-target="${item.modalTarget}"` : ''}>
+              <i class="bi ${item.icon}"></i>
+              <span>${item.label}</span>
+            </a>
+          `).join('')}
+        `;
+      };
+
+      if (desktopNav) desktopNav.innerHTML = buildHtml('Workspace Navigation');
+      if (mobileNav) mobileNav.innerHTML = buildHtml('Navigation Menu');
     },
 
     /* =========================================================================
@@ -536,6 +606,35 @@
           </div>
         `;
       }
+    },
+
+    renderSuspendedHoldingScreen(user) {
+      const pendingCard = document.getElementById('pendingHoldingCard');
+      if (pendingCard) {
+        pendingCard.innerHTML = `
+          <div class="card-body p-4 text-center">
+            <div class="mb-3">
+              <i class="bi bi-pause-circle-fill text-warning fs-1"></i>
+            </div>
+            <h3 class="h4 fw-bold text-dark mb-2">Account Temporarily Suspended</h3>
+            <p class="text-muted small mb-4">
+              Your account (${user.email}) has been placed on administrative hold by higher authority. Contact your assigned supervisor (${user.assignedApproverEmail || 'Corporate Administration'}) for reinstatement.
+            </p>
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-action-logout>
+              Return to Login
+            </button>
+          </div>
+        `;
+      }
+    },
+
+    refreshActiveRoleViews() {
+      const cur = window.PortalAuth ? window.PortalAuth.getCurrentUser() : null;
+      if (!cur) return;
+      if (cur.role === 'superadmin') this.renderSuperAdminDashboard();
+      else if (cur.role === 'admin') this.renderAdminDashboard();
+      else if (cur.role === 'manager') this.renderManagerWorkspace();
+      else if (cur.role === 'vendor') this.renderVendorWorkspace(cur);
     },
 
     /* =========================================================================
