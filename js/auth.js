@@ -347,17 +347,23 @@
       const target = window.LocalDB.getUserById(targetUid);
       if (!target) throw new Error('Target user not found');
 
-      // Verify chain of command permission
-      this.validateCanApprove(this.currentUser.role, target.role);
+      this.validateCanManageRecord(this.currentUser, target);
+
+      // If Operations Admin is being approved, auto-create/activate their Company first
+      let createdComp = null;
+      if (target.role === 'admin') {
+        createdComp = this.syncAdminCompanyRecord(target, true);
+      }
 
       const updated = window.LocalDB.updateUser(targetUid, {
         status: 'APPROVED',
+        companyId: createdComp ? createdComp.id : target.companyId,
+        targetCompanyName: createdComp ? createdComp.name : target.targetCompanyName,
         approvedBy: this.currentUser.email,
         approvedAt: new Date().toISOString(),
         approverNotes: approverNotes
       });
 
-      // If target was a vendor, update matching vendor dossier to 'Pending Review' so they can submit docs
       if (target.role === 'vendor' && target.vendorId) {
         window.LocalDB.updateVendor(target.vendorId, {
           status: 'Pending Review',
@@ -369,11 +375,13 @@
       window.LocalDB.addAuditLog(
         this.currentUser.email,
         this.currentUser.role,
-        `Approved ${target.role.toUpperCase()} account for ${target.email}`,
-        targetUid
+        createdComp
+          ? `Approved ADMIN ${target.email} & Created Company "${createdComp.name}"`
+          : `Approved ${target.role.toUpperCase()} account for ${target.email}`,
+        targetUid,
+        { companyId: updated.companyId || null }
       );
 
-      // If active session is the approved user, update current session
       if (this.currentUser.uid === targetUid) {
         this.currentUser = updated;
         sessionStorage.setItem(SESSION_USER_KEY, JSON.stringify(updated));
@@ -381,16 +389,11 @@
       }
 
       if (typeof window.dispatchEvent === 'function') {
-        window.dispatchEvent(new CustomEvent('auth:account-approved', { detail: { targetUid, target } }));
+        window.dispatchEvent(new CustomEvent('auth:account-approved', { detail: { targetUid, target: updated, company: createdComp } }));
       }
       return updated;
     }
 
-    /**
-     * Rejects a pending user account with a mandatory reason
-     * @param {string} targetUid 
-     * @param {string} reason 
-     */
     rejectAccount(targetUid, reason) {
       if (!this.currentUser) throw new Error('Unauthorized');
       if (!reason || !reason.trim()) throw new Error('Mandatory rejection reason required.');
@@ -398,7 +401,11 @@
       const target = window.LocalDB.getUserById(targetUid);
       if (!target) throw new Error('Target user not found');
 
-      this.validateCanApprove(this.currentUser.role, target.role);
+      this.validateCanManageRecord(this.currentUser, target);
+
+      if (target.role === 'admin' && target.companyId) {
+        this.syncAdminCompanyRecord(target, false);
+      }
 
       const updated = window.LocalDB.updateUser(targetUid, {
         status: 'REJECTED',
@@ -433,16 +440,333 @@
      * Validates if active role has authority to approve target role
      */
     validateCanApprove(actorRole, targetRole) {
-      if (actorRole === 'superadmin') return true; // Super admin can approve anything
-      if (actorRole === 'admin') {
-        if (targetRole === 'manager' || targetRole === 'vendor') return true;
-        throw new Error('Admins can only approve Managers and Vendors.');
+      const rank = { superadmin: 4, admin: 3, manager: 2, vendor: 1 };
+      if (!actorRole || !rank[actorRole]) {
+        throw new Error('Unauthorized: Invalid actor role.');
       }
-      if (actorRole === 'manager') {
-        if (targetRole === 'vendor') return true;
-        throw new Error('Managers can only approve Vendors.');
+      if (actorRole === 'superadmin' && targetRole !== 'superadmin') return true;
+      if (rank[actorRole] > (rank[targetRole] || 0)) return true;
+      throw new Error(`Unauthorized: ${actorRole} cannot manage ${targetRole} accounts.`);
+    }
+
+    /**
+     * Returns junior roles strictly below actorRole in the 4-tier hierarchy
+     * @param {string} actorRole
+     * @returns {string[]}
+     */
+    getManagedJuniorRoles(actorRole) {
+      if (actorRole === 'superadmin') return ['admin', 'manager', 'vendor'];
+      if (actorRole === 'admin') return ['manager', 'vendor'];
+      if (actorRole === 'manager') return ['vendor'];
+      return [];
+    }
+
+    /**
+     * Returns eligible supervisor accounts for reassigning a target role (scoped by companyId!)
+     * @param {string} targetRole
+     * @param {string|null} [companyId=null]
+     * @returns {Array<object>}
+     */
+    getEligibleSupervisors(targetRole, companyId = null) {
+      const rank = { superadmin: 4, admin: 3, manager: 2, vendor: 1 };
+      const targetRank = rank[targetRole] || 1;
+      const allUsers = window.LocalDB.getUsers();
+      const eligible = allUsers.filter(u => {
+        const isApproved = u.status === 'APPROVED' || u.role === 'superadmin';
+        const higherRank = (rank[u.role] || 0) > targetRank;
+        if (!isApproved || !higherRank) return false;
+        if (u.role === 'superadmin') return true;
+        if (companyId) return u.companyId === companyId;
+        return true;
+      });
+
+      if (!eligible.some(u => u.role === 'superadmin')) {
+        eligible.unshift({
+          uid: 'usr_superadmin_01',
+          name: 'Root Super Admin',
+          email: HARDCODED_SUPER_ADMIN.email,
+          role: 'superadmin'
+        });
       }
-      throw new Error('Unauthorized: You do not have permission to approve accounts.');
+      return eligible;
+    }
+
+    /**
+     * Directly provisions a junior user account by an authorized higher authority
+     */
+    async createManagedUser({ email, password, name, role, company, targetCompanyId = '', category = 'Logistics / Freight', phone = '', status = 'APPROVED', assignedApproverEmail = '' }) {
+      if (!this.currentUser) throw new Error('Unauthorized');
+      this.validateCanApprove(this.currentUser.role, role);
+
+      const cleanEmail = (email || '').trim().toLowerCase();
+      const cleanPassword = (password || '').trim();
+      const cleanBusinessName = (company || '').trim();
+      if (!cleanEmail || !cleanPassword || cleanPassword.length < 6) {
+        throw new Error('Valid email and password (min 6 characters) are required.');
+      }
+      if (window.LocalDB.getUserByEmail(cleanEmail)) {
+        throw new Error('An account with this email already exists.');
+      }
+
+      let resolvedCompanyId = null;
+      let resolvedCompanyName = cleanBusinessName || 'Enterprise Partner';
+      let targetCompanyName = null;
+
+      if (role === 'admin') {
+        if (!cleanBusinessName) throw new Error('Company Name is required for Operations Admin provisioning.');
+        const conflict = window.LocalDB.getCompanyByName(cleanBusinessName);
+        if (conflict && conflict.status === 'APPROVED') {
+          throw new Error(`Company "${cleanBusinessName}" is already registered under another Operations Admin.`);
+        }
+        resolvedCompanyName = cleanBusinessName;
+      } else {
+        const chosenCompId = this.currentUser.role === 'superadmin' ? targetCompanyId : this.currentUser.companyId;
+        const comp = window.LocalDB.getCompanyById(chosenCompId);
+        if (!comp || comp.status !== 'APPROVED') {
+          throw new Error('A valid Approved Company must be selected.');
+        }
+        resolvedCompanyId = comp.id;
+        targetCompanyName = comp.name;
+        resolvedCompanyName = role === 'manager' ? comp.name : (cleanBusinessName || 'Vendor Business');
+      }
+
+      const defaultRouting = this.resolveApprovalRouting(role, resolvedCompanyId);
+      const supervisorEmail = assignedApproverEmail || defaultRouting.approverEmail;
+      const supervisorUser = window.LocalDB.getUserByEmail(supervisorEmail);
+      const supervisorRole = supervisorUser ? supervisorUser.role : defaultRouting.approverRole;
+
+      const newUid = 'usr_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5);
+      const hashedPassword = await this.hashPassword(cleanPassword);
+
+      const newUser = {
+        uid: newUid,
+        email: cleanEmail,
+        password: hashedPassword,
+        name: (name || '').trim() || cleanEmail.split('@')[0],
+        role: role,
+        status: status || 'APPROVED',
+        company: resolvedCompanyName,
+        companyId: resolvedCompanyId,
+        targetCompanyName: targetCompanyName,
+        category: category,
+        phone: (phone || '').trim(),
+        assignedApproverRole: supervisorRole,
+        assignedApproverEmail: supervisorEmail,
+        assignedApprover: supervisorEmail,
+        createdBy: this.currentUser.email,
+        createdAt: new Date().toISOString()
+      };
+
+      // If SuperAdmin directly provisions an APPROVED Operations Admin, auto-create their Company
+      if (role === 'admin' && newUser.status === 'APPROVED') {
+        const createdComp = this.syncAdminCompanyRecord(newUser, true);
+        if (createdComp) {
+          newUser.companyId = createdComp.id;
+          newUser.targetCompanyName = createdComp.name;
+        }
+      }
+
+      if (role === 'vendor') {
+        const newVendorId = `VEN-${Math.floor(1000 + Math.random() * 9000)}`;
+        newUser.vendorId = newVendorId;
+        window.LocalDB.saveVendor({
+          id: newVendorId,
+          userId: newUid,
+          companyId: resolvedCompanyId,
+          targetCompanyName: targetCompanyName,
+          name: newUser.company || newUser.name,
+          dba: newUser.company,
+          category: category,
+          ein: '',
+          email: cleanEmail,
+          phone: newUser.phone,
+          address: '',
+          status: status === 'APPROVED' ? 'Pending Review' : (status === 'SUSPENDED' || status === 'REJECTED' ? 'Blocked' : 'Pending Review'),
+          tier: 'Tier 2',
+          assignedManager: supervisorEmail,
+          submissionDate: new Date().toISOString(),
+          progressPercent: 0,
+          docs: []
+        });
+      }
+
+      window.LocalDB.saveUser(newUser);
+      window.LocalDB.addAuditLog(
+        this.currentUser.email,
+        this.currentUser.role,
+        `Provisioned ${role.toUpperCase()} account for ${cleanEmail} (Supervisor: ${supervisorEmail})`,
+        newUid,
+        { status: newUser.status, supervisor: supervisorEmail, companyId: newUser.companyId }
+      );
+      return newUser;
+    }
+
+    /**
+     * Edits and/or reassigns a junior user account within authority hierarchy & company isolation
+     */
+    updateManagedUser(targetUid, updates) {
+      if (!this.currentUser) throw new Error('Unauthorized');
+      const target = window.LocalDB.getUserById(targetUid);
+      if (!target) throw new Error('Target user not found.');
+      if (target.role === 'superadmin') throw new Error('Root Super Admin cannot be modified.');
+
+      this.validateCanManageRecord(this.currentUser, target);
+
+      const newRole = updates.role || target.role;
+      this.validateCanApprove(this.currentUser.role, newRole);
+
+      let nextCompanyId = target.companyId;
+      let nextTargetCompanyName = target.targetCompanyName;
+      let nextCompanyName = updates.company !== undefined ? updates.company.trim() : target.company;
+
+      // Allow SuperAdmin to reassign company for managers/vendors
+      if (this.currentUser.role === 'superadmin' && newRole !== 'admin' && updates.targetCompanyId) {
+        const chosenComp = window.LocalDB.getCompanyById(updates.targetCompanyId);
+        if (chosenComp && chosenComp.status === 'APPROVED') {
+          nextCompanyId = chosenComp.id;
+          nextTargetCompanyName = chosenComp.name;
+          if (newRole === 'manager') nextCompanyName = chosenComp.name;
+        }
+      }
+
+      const supervisorEmail = updates.assignedApproverEmail !== undefined
+        ? updates.assignedApproverEmail
+        : (target.assignedApproverEmail || target.assignedApprover || '');
+      const supervisorUser = supervisorEmail ? window.LocalDB.getUserByEmail(supervisorEmail) : null;
+      const supervisorRole = supervisorUser ? supervisorUser.role : (target.assignedApproverRole || 'superadmin');
+
+      const sanitizedUpdates = {
+        name: updates.name !== undefined ? updates.name.trim() : target.name,
+        company: nextCompanyName,
+        companyId: nextCompanyId,
+        targetCompanyName: nextTargetCompanyName,
+        category: updates.category !== undefined ? updates.category : target.category,
+        phone: updates.phone !== undefined ? updates.phone.trim() : target.phone,
+        role: newRole,
+        status: updates.status !== undefined ? updates.status : target.status,
+        assignedApproverEmail: supervisorEmail,
+        assignedApprover: supervisorEmail,
+        assignedApproverRole: supervisorRole,
+        modifiedBy: this.currentUser.email
+      };
+
+      const updated = window.LocalDB.updateUser(targetUid, sanitizedUpdates);
+
+      // Sync Admin's auto-created Company if Admin status or company name changed
+      if (updated.role === 'admin') {
+        const isActive = updated.status === 'APPROVED';
+        const comp = this.syncAdminCompanyRecord(updated, isActive);
+        if (comp) {
+          // Propagate renamed company name to its scoped Managers, Vendors & Dossiers
+          window.LocalDB.getUsers().forEach(u => {
+            if (u.companyId === comp.id) {
+              const patch = { targetCompanyName: comp.name };
+              if (u.role === 'manager' || u.role === 'admin') patch.company = comp.name;
+              window.LocalDB.updateUser(u.uid, patch);
+            }
+          });
+          window.LocalDB.getVendorsForCompany(comp.id).forEach(v => {
+            window.LocalDB.updateVendor(v.id, { targetCompanyName: comp.name });
+          });
+        }
+      }
+
+      // Sync linked vendor dossier if target is or became a vendor
+      if (updated.role === 'vendor') {
+        const linkedVendor = (updated.vendorId && window.LocalDB.getVendorById(updated.vendorId))
+          || window.LocalDB.getVendorByUserId(targetUid);
+        if (linkedVendor) {
+          const dossierUpdates = {
+            name: updated.company || updated.name,
+            companyId: updated.companyId,
+            targetCompanyName: updated.targetCompanyName,
+            category: updated.category || linkedVendor.category,
+            phone: updated.phone || linkedVendor.phone,
+            assignedManager: supervisorEmail || linkedVendor.assignedManager
+          };
+          if (updated.status === 'REJECTED' || updated.status === 'SUSPENDED') {
+            dossierUpdates.status = 'Blocked';
+          } else if (updated.status === 'APPROVED' && linkedVendor.status === 'Blocked' && !linkedVendor.rejectionReason) {
+            dossierUpdates.status = 'Pending Review';
+          }
+          window.LocalDB.updateVendor(linkedVendor.id, dossierUpdates);
+        } else {
+          const newVendorId = `VEN-${Math.floor(1000 + Math.random() * 9000)}`;
+          window.LocalDB.updateUser(targetUid, { vendorId: newVendorId });
+          window.LocalDB.saveVendor({
+            id: newVendorId,
+            userId: targetUid,
+            companyId: updated.companyId,
+            targetCompanyName: updated.targetCompanyName,
+            name: updated.company || updated.name,
+            dba: updated.company,
+            category: updated.category || 'Logistics / Freight',
+            ein: '',
+            email: updated.email,
+            phone: updated.phone || '',
+            address: '',
+            status: 'Pending Review',
+            tier: 'Tier 2',
+            assignedManager: supervisorEmail,
+            submissionDate: new Date().toISOString(),
+            progressPercent: 0,
+            docs: []
+          });
+        }
+      }
+
+      window.LocalDB.addAuditLog(
+        this.currentUser.email,
+        this.currentUser.role,
+        `Updated/Reassigned ${updated.role.toUpperCase()} account (${updated.email})`,
+        targetUid,
+        { ...sanitizedUpdates, companyId: updated.companyId }
+      );
+
+      if (typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(new CustomEvent('localdb:state-imported'));
+      }
+      return updated;
+    }
+
+    /**
+     * Permanently removes a junior user account and cleans up linked dossier / admin company
+     */
+    deleteManagedUser(targetUid) {
+      if (!this.currentUser) throw new Error('Unauthorized');
+      if (this.currentUser.uid === targetUid) throw new Error('Cannot remove your currently signed-in account.');
+
+      const target = window.LocalDB.getUserById(targetUid);
+      if (!target) throw new Error('Target user not found.');
+      if (target.role === 'superadmin') throw new Error('Root Super Admin cannot be removed.');
+
+      this.validateCanManageRecord(this.currentUser, target);
+
+      if (target.role === 'admin' && target.companyId) {
+        this.syncAdminCompanyRecord(target, false);
+      }
+
+      if (target.role === 'vendor') {
+        const linkedVendor = (target.vendorId && window.LocalDB.getVendorById(target.vendorId))
+          || window.LocalDB.getVendorByUserId(targetUid);
+        if (linkedVendor) {
+          window.LocalDB.deleteVendor(linkedVendor.id);
+        }
+      }
+
+      window.LocalDB.deleteUser(targetUid);
+      window.LocalDB.addAuditLog(
+        this.currentUser.email,
+        this.currentUser.role,
+        `Removed ${target.role.toUpperCase()} user account: ${target.email}`,
+        targetUid,
+        { removedCompany: target.company, companyId: target.companyId }
+      );
+
+      if (typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(new CustomEvent('localdb:state-imported'));
+      }
+      return true;
     }
 
     /* =========================================================================
