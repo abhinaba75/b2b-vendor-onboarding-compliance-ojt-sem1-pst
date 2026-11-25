@@ -2186,7 +2186,7 @@
             }
 
             showSuccessToast(`Certification "${doc.docName}" approved with ${newImportance} Priority (Expires: ${newExpDate || 'N/A'}).`, 'Post-Approval Metadata Saved');
-            refreshUIWithVendors(window.LocalDB.getVendors());
+            refreshUIWithVendors(getScopedVendors());
           });
         });
 
@@ -2213,12 +2213,40 @@
               slot.innerHTML = '<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Under Review</span>';
             }
             showToast(`Document "${doc.docName}" status set to Under Review.`, 'info', 'Review Status Pending');
-            refreshUIWithVendors(window.LocalDB.getVendors());
+            refreshUIWithVendors(getScopedVendors());
           });
         });
 
-        // 3-State Mutation: 3. Request Re-upload with Mandatory Reason
+        // 3-State Mutation: 3. Toggle inline Revision Request form (no native prompt)
         docsContainer.querySelectorAll('.btn-doc-revision').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const dId = btn.getAttribute('data-doc-id');
+            const revForm = document.getElementById(`docRevForm_${dId}`);
+            const revInput = document.getElementById(`docRevReasonInput_${dId}`);
+            if (revForm) {
+              revForm.classList.remove('d-none');
+              if (revInput) {
+                revInput.classList.remove('is-invalid');
+                revInput.focus();
+              }
+            }
+          });
+        });
+
+        docsContainer.querySelectorAll('.btn-doc-rev-cancel').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const dId = btn.getAttribute('data-doc-id');
+            const revForm = document.getElementById(`docRevForm_${dId}`);
+            const revInput = document.getElementById(`docRevReasonInput_${dId}`);
+            if (revForm) revForm.classList.add('d-none');
+            if (revInput) {
+              revInput.value = '';
+              revInput.classList.remove('is-invalid');
+            }
+          });
+        });
+
+        docsContainer.querySelectorAll('.btn-doc-rev-submit').forEach(btn => {
           btn.addEventListener('click', () => {
             const dId = btn.getAttribute('data-doc-id');
             const doc = (vendor.docs || []).find(d => String(d.docId || '') === dId || String(docs.indexOf(d)) === dId);
@@ -2273,30 +2301,97 @@
       btnApprove.addEventListener('click', () => {
         if (!currentReviewVendor) return;
 
-        const hasExpired = (currentReviewVendor.docs || []).some(d => isDateExpired(d.expDate));
-        if (hasExpired) {
-          const confirmOverride = confirm('Warning: This vendor contains 1 or more expired documents. System policy dictates a conservative Blocked status. Do you wish to override and approve?');
-          if (!confirmOverride) return;
+        const settings = window.LocalDB ? window.LocalDB.getSystemSettings() : { enforceExpiredCascade: true };
+        const hasExpired = (targetVendor.docs || []).some(d => isDateExpired(d.expDate));
+
+        if (hasExpired && settings.enforceExpiredCascade !== false) {
+          if (window.TrustVendorApp && typeof window.TrustVendorApp.openConfirmModal === 'function') {
+            window.TrustVendorApp.openConfirmModal({
+              title: 'Override Expired Documentation Policy?',
+              message: `Vendor "${targetVendor.name}" has 1 or more expired documents. System policy enforces conservative Blocked status. Do you want to override this rule and approve?`,
+              confirmLabel: 'Override & Approve',
+              confirmBtnClass: 'btn-warning',
+              onConfirm: dispatchApprove
+            });
+            return;
+          }
         }
 
-        const approvePayload = {
-          vendorId: currentReviewVendor.id,
-          vendorName: currentReviewVendor.name,
-          decision: 'Approved',
-          status: 'Approved',
-          timestamp: new Date().toISOString(),
-          managerRole: 'Procurement Manager'
+        dispatchApprove();
+      });
+    }
+
+    const btnReassignManager = document.getElementById('btnReviewReassignManager');
+    if (btnReassignManager) {
+      btnReassignManager.addEventListener('click', () => {
+        if (!currentReviewVendor || !window.LocalDB) return;
+        const selectEl = document.getElementById('reviewModalAssignedManager');
+        const newManagerEmail = selectEl ? selectEl.value : '';
+        if (!newManagerEmail) return;
+
+        window.LocalDB.updateVendor(currentReviewVendor.id, { assignedManager: newManagerEmail });
+        if (currentReviewVendor.userId) {
+          const userRecord = window.LocalDB.getUserById(currentReviewVendor.userId);
+          if (userRecord) {
+            window.LocalDB.updateUser(userRecord.uid, {
+              assignedApproverEmail: newManagerEmail,
+              assignedApprover: newManagerEmail
+            });
+          }
+        }
+        window.LocalDB.addAuditLog(
+          (window.PortalAuth && window.PortalAuth.getCurrentUser()?.email) || 'Manager',
+          (window.PortalAuth && window.PortalAuth.getCurrentUser()?.role) || 'manager',
+          `Reassigned Vendor Dossier ${currentReviewVendor.name} to ${newManagerEmail}`,
+          currentReviewVendor.id
+        );
+        refreshUIWithVendors(getScopedVendors());
+        if (window.TrustVendorApp && typeof window.TrustVendorApp.refreshActiveRoleViews === 'function') {
+          window.TrustVendorApp.refreshActiveRoleViews();
+        }
+        showSuccessToast(`Vendor dossier "${currentReviewVendor.name}" reassigned to ${newManagerEmail}.`, 'Supervisor Reassigned');
+      });
+    }
+
+    const btnDeleteVendor = document.getElementById('btnReviewDeleteVendor');
+    if (btnDeleteVendor) {
+      btnDeleteVendor.addEventListener('click', () => {
+        if (!currentReviewVendor || !window.LocalDB) return;
+        const targetVendor = currentReviewVendor;
+
+        const executeDelete = () => {
+          window.LocalDB.deleteVendor(targetVendor.id);
+          if (targetVendor.userId && window.PortalAuth && window.PortalAuth.getCurrentUser()) {
+            const linkedUser = window.LocalDB.getUserById(targetVendor.userId);
+            if (linkedUser) {
+              window.LocalDB.deleteUser(linkedUser.uid);
+            }
+          }
+          window.LocalDB.addAuditLog(
+            (window.PortalAuth && window.PortalAuth.getCurrentUser()?.email) || 'Manager',
+            (window.PortalAuth && window.PortalAuth.getCurrentUser()?.role) || 'manager',
+            `Removed Vendor Dossier: ${targetVendor.name}`,
+            targetVendor.id
+          );
+          closeReviewModal();
+          refreshUIWithVendors(getScopedVendors());
+          if (window.TrustVendorApp && typeof window.TrustVendorApp.refreshActiveRoleViews === 'function') {
+            window.TrustVendorApp.refreshActiveRoleViews();
+          }
+          showToast(`Vendor dossier "${targetVendor.name}" (${targetVendor.id}) permanently removed.`, 'info', 'Dossier Removed');
         };
 
-        window.dispatchEvent(new CustomEvent('vendor:approve', {
-          detail: approvePayload
-        }));
-
-        closeReviewModal();
-        showSuccessToast(
-          `Vendor ${currentReviewVendor.name} (${currentReviewVendor.id}) approved. Compliance status: Approved.`,
-          'Vendor Approved'
-        );
+        if (window.TrustVendorApp && typeof window.TrustVendorApp.openConfirmModal === 'function') {
+          window.TrustVendorApp.openConfirmModal({
+            title: 'Remove Vendor Dossier',
+            message: `Permanently delete vendor dossier "${targetVendor.name}" (${targetVendor.id}) and its associated user access? This action cannot be undone.`,
+            confirmLabel: 'Remove Dossier',
+            confirmBtnClass: 'btn-danger',
+            onConfirm: executeDelete
+          });
+        } else {
+          executeDelete();
+        }
       });
     }
 
@@ -2329,9 +2424,10 @@
 
         rejectInput.classList.remove('is-invalid');
 
+        const targetVendor = currentReviewVendor;
         const rejectPayload = {
-          vendorId: currentReviewVendor.id,
-          vendorName: currentReviewVendor.name,
+          vendorId: targetVendor.id,
+          vendorName: targetVendor.name,
           decision: 'Rejected',
           status: 'Blocked',
           rejectionReason: reason,
@@ -2345,7 +2441,7 @@
 
         closeReviewModal();
         showToast(
-          `Vendor ${currentReviewVendor.name} rejected. Formal notice recorded with reason: "${reason}".`,
+          `Vendor ${targetVendor.name} rejected. Formal notice recorded with reason: "${reason}".`,
           'warning',
           'Dossier Rejected'
         );

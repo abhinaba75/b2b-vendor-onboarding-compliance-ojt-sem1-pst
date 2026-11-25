@@ -561,45 +561,43 @@
       const tableBody = document.getElementById('superAdminQueueTableBody');
       if (!tableBody) return;
 
-      if (pendingAdmins.length === 0) {
-        tableBody.innerHTML = `
-          <tr>
-            <td colspan="5" class="text-center py-4 text-muted small">
-              <i class="bi bi-check2-circle text-success fs-4 d-block mb-1"></i>
-              No pending Admin approval requests. All administrative accounts are in good standing.
-            </td>
-          </tr>
-        `;
-        return;
+      // Render Approved Enterprise Companies Registry
+      const compTbody = document.getElementById('superAdminCompaniesTableBody');
+      const compCountBadge = document.getElementById('superAdminCompanyCountBadge');
+      const companies = window.LocalDB.getCompanies() || [];
+      const activeCompCount = companies.filter(c => c.status === 'APPROVED').length;
+      if (compCountBadge) compCountBadge.textContent = `${activeCompCount} Active`;
+
+      if (compTbody) {
+        if (!companies.length) {
+          compTbody.innerHTML = '<tr><td colspan="5" class="text-center py-3 text-muted small">No registered companies yet. Approve an Operations Admin registration above to create one.</td></tr>';
+        } else {
+          compTbody.innerHTML = companies.map(c => {
+            const mgrCount = allUsers.filter(u => u.role === 'manager' && u.companyId === c.id).length;
+            const venCount = allUsers.filter(u => u.role === 'vendor' && u.companyId === c.id).length;
+            const statusBadge = c.status === 'APPROVED'
+              ? '<span class="badge bg-success-subtle text-success border border-success-subtle">Approved / Active</span>'
+              : '<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Inactive</span>';
+            return `
+              <tr>
+                <td><strong class="text-dark">${c.name}</strong><br><small class="text-muted">${c.id}</small></td>
+                <td><span class="small">${c.ownerAdminEmail || 'N/A'}</span></td>
+                <td><span class="small text-muted">${mgrCount} Manager(s) • ${venCount} Vendor(s)</span></td>
+                <td><span class="small text-muted">${c.approvedAt ? new Date(c.approvedAt).toLocaleDateString() : 'N/A'}</span></td>
+                <td>${statusBadge}</td>
+              </tr>
+            `;
+          }).join('');
+        }
       }
 
-      let html = '';
-      pendingAdmins.forEach(u => {
-        html += `
-          <tr>
-            <td>
-              <div class="fw-bold text-dark">${u.name || 'Admin Candidate'}</div>
-              <div class="text-muted small">${u.email}</div>
-            </td>
-            <td><span class="badge bg-light text-dark border">${u.company || 'Operations'}</span></td>
-            <td><span class="text-muted small">${new Date(u.createdAt).toLocaleDateString()}</span></td>
-            <td><span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Awaiting Root Approval</span></td>
-            <td class="text-end">
-              <div class="btn-group btn-group-sm">
-                <button type="button" class="btn btn-outline-success btn-action-approve-user" data-uid="${u.uid}">
-                  <i class="bi bi-check-lg me-1"></i> Approve
-                </button>
-                <button type="button" class="btn btn-outline-danger btn-action-reject-user" data-uid="${u.uid}">
-                  <i class="bi bi-x-lg me-1"></i> Reject
-                </button>
-              </div>
-            </td>
-          </tr>
-        `;
-      });
-      tableBody.innerHTML = html;
+      // Render Super Admin Junior Users Directory (admin, manager, vendor) & System Audit Ledger
+      const saSearch = (document.getElementById('saUsersSearch')?.value || '').trim().toLowerCase();
+      const saRoleFilter = document.getElementById('saUsersRoleFilter')?.value || 'all';
+      this.renderJuniorUsersTable('superAdminUsersTableBody', 'superadmin', saSearch, saRoleFilter, null);
 
-      this.bindApprovalQueueActions();
+      const saAuditQuery = (document.getElementById('saAuditSearch')?.value || '').trim().toLowerCase();
+      this.renderAuditLogsTable('superAdminAuditTableBody', null, saAuditQuery, null);
     },
 
     /* =========================================================================
@@ -666,49 +664,81 @@
         }
       }
 
-      this.bindApprovalQueueActions();
+      // Render Admin Junior Users Directory (strictly scoped to Admin's companyId) & Operational Audit Logs
+      const admSearch = (document.getElementById('admUsersSearch')?.value || '').trim().toLowerCase();
+      const admRoleFilter = document.getElementById('admUsersRoleFilter')?.value || 'all';
+      this.renderJuniorUsersTable('adminUsersTableBody', 'admin', admSearch, admRoleFilter, companyId || '__unassigned__');
+
+      const admAuditQuery = (document.getElementById('admAuditSearch')?.value || '').trim().toLowerCase();
+      this.renderAuditLogsTable('adminAuditTableBody', ['admin', 'manager', 'vendor'], admAuditQuery, companyId || '__unassigned__');
     },
 
     bindApprovalQueueActions() {
-      // Approve action
-      document.querySelectorAll('.btn-action-approve-user').forEach(btn => {
-        btn.onclick = () => {
-          const uid = btn.getAttribute('data-uid');
+      let pendingRejectUid = null;
+      const rejectModalEl = document.getElementById('accountRejectModal');
+      const rejectReasonInput = document.getElementById('accountRejectReasonInput');
+      const btnConfirmReject = document.getElementById('btnConfirmAccountReject');
+
+      const refreshCurrentRoleQueue = () => {
+        const cur = window.PortalAuth.getCurrentUser();
+        if (cur && cur.role === 'superadmin') this.renderSuperAdminDashboard();
+        if (cur && cur.role === 'admin') this.renderAdminDashboard();
+        if (cur && cur.role === 'manager') this.renderManagerWorkspace();
+      };
+
+      // Event delegation on document for approve / reject buttons
+      document.addEventListener('click', (e) => {
+        const approveBtn = e.target.closest('.btn-action-approve-user');
+        if (approveBtn) {
+          const uid = approveBtn.getAttribute('data-uid');
           try {
             window.PortalAuth.approveAccount(uid);
             window.PortalUI.showSuccessToast('User account approved and unlocked successfully.', 'Approval Confirmed');
-            // Re-render
-            const cur = window.PortalAuth.getCurrentUser();
-            if (cur && cur.role === 'superadmin') this.renderSuperAdminDashboard();
-            if (cur && cur.role === 'admin') this.renderAdminDashboard();
-            if (cur && cur.role === 'manager') this.renderManagerWorkspace();
+            refreshCurrentRoleQueue();
           } catch (err) {
             window.PortalUI.showErrorToast(err.message, 'Approval Failed');
           }
-        };
+          return;
+        }
+
+        const rejectBtn = e.target.closest('.btn-action-reject-user');
+        if (rejectBtn) {
+          pendingRejectUid = rejectBtn.getAttribute('data-uid');
+          if (rejectModalEl && typeof bootstrap !== 'undefined') {
+            if (rejectReasonInput) {
+              rejectReasonInput.value = '';
+              rejectReasonInput.classList.remove('is-invalid');
+            }
+            bootstrap.Modal.getOrCreateInstance(rejectModalEl).show();
+            setTimeout(() => rejectReasonInput && rejectReasonInput.focus(), 200);
+          }
+        }
       });
 
-      // Reject action
-      document.querySelectorAll('.btn-action-reject-user').forEach(btn => {
-        btn.onclick = () => {
-          const uid = btn.getAttribute('data-uid');
-          const reason = prompt('Please specify mandatory reason for rejecting this account:');
-          if (!reason || !reason.trim()) {
-            alert('Rejection canceled: Mandatory reason required.');
+      if (btnConfirmReject) {
+        btnConfirmReject.addEventListener('click', () => {
+          if (!pendingRejectUid) return;
+          const reason = rejectReasonInput ? rejectReasonInput.value.trim() : '';
+          if (!reason) {
+            if (rejectReasonInput) {
+              rejectReasonInput.classList.add('is-invalid');
+              rejectReasonInput.focus();
+            }
             return;
           }
           try {
-            window.PortalAuth.rejectAccount(uid, reason.trim());
+            window.PortalAuth.rejectAccount(pendingRejectUid, reason);
             window.PortalUI.showToast('Account application rejected with formal justification.', 'danger', 'Rejection Recorded');
-            const cur = window.PortalAuth.getCurrentUser();
-            if (cur && cur.role === 'superadmin') this.renderSuperAdminDashboard();
-            if (cur && cur.role === 'admin') this.renderAdminDashboard();
-            if (cur && cur.role === 'manager') this.renderManagerWorkspace();
+            pendingRejectUid = null;
+            if (rejectModalEl && typeof bootstrap !== 'undefined') {
+              bootstrap.Modal.getOrCreateInstance(rejectModalEl).hide();
+            }
+            refreshCurrentRoleQueue();
           } catch (err) {
             window.PortalUI.showErrorToast(err.message, 'Rejection Failed');
           }
-        };
-      });
+        });
+      }
     },
 
     /* =========================================================================
@@ -892,7 +922,7 @@
         progressPercent: 0
       };
 
-      // 2. Pre-fill company profile fields with vendor's own details
+      // 2. Pre-fill ALL company profile & attestation fields with vendor's own details
       const nameInput = document.getElementById('vendorLegalName');
       const emailInput = document.getElementById('vendorEmail');
       const phoneInput = document.getElementById('vendorPhone');
@@ -1049,7 +1079,7 @@
               <!-- Quota-Safe PDF File Input -->
               <div class="col-sm-6 col-lg-4">
                 <label for="fileInput_${req.id}" class="form-label small fw-semibold text-secondary mb-1">
-                  Upload PDF <span class="text-muted">(&lt; 5MB quota-safe)</span>
+                  Upload PDF <span class="text-muted">(&lt; ${maxMB}MB quota-safe)</span>
                 </label>
                 <input type="file" 
                        class="form-control form-control-sm quota-safe-pdf-input" 
@@ -1109,7 +1139,7 @@
           // Enforce .pdf validation
           const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
           if (!isPdf) {
-            alert('Action Required: Please attach a valid .pdf document format.');
+            window.PortalUI.showErrorToast('Action Required: Please attach a valid .pdf document format.', 'Invalid File Format');
             input.value = '';
             if (feedbackEl) feedbackEl.innerHTML = '<span class="text-danger fw-bold"><i class="bi bi-x-circle me-1"></i> Invalid format. Only .pdf accepted.</span>';
             return;
