@@ -568,6 +568,52 @@
         });
       }
 
+      // 2b. Password Visibility Toggles (Sign In & Sign Up)
+      document.querySelectorAll('.btn-toggle-password').forEach(toggleBtn => {
+        toggleBtn.addEventListener('click', () => {
+          const targetSelector = toggleBtn.getAttribute('data-target');
+          const input = targetSelector ? document.querySelector(targetSelector) : null;
+          if (!input) return;
+          const isPassword = input.type === 'password';
+          input.type = isPassword ? 'text' : 'password';
+          const icon = toggleBtn.querySelector('i');
+          if (icon) {
+            icon.className = isPassword ? 'bi bi-eye-slash' : 'bi bi-eye';
+          }
+          toggleBtn.setAttribute('aria-label', isPassword ? 'Hide password' : 'Show password');
+        });
+      });
+
+      // 2c. Interactive Role Selector Tiles & Password Strength Meter (Sign Up)
+      const roleTiles = document.querySelectorAll('#signUpRoleCards .auth-role-tile');
+      const flowApprovalStep = document.getElementById('authFlowApprovalStep');
+      const syncRoleTiles = (val) => {
+        roleTiles.forEach(tile => {
+          const isActive = tile.getAttribute('data-role-value') === val;
+          tile.classList.toggle('active', isActive);
+          tile.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+        });
+        if (flowApprovalStep) {
+          flowApprovalStep.innerHTML = val === 'admin'
+            ? '<span class="auth-flow-num">3</span> Super Admin Approval'
+            : '<span class="auth-flow-num">3</span> Company Approval';
+        }
+      };
+      roleTiles.forEach(tile => {
+        tile.addEventListener('click', () => {
+          const val = tile.getAttribute('data-role-value');
+          if (roleSelectEl && val) {
+            roleSelectEl.value = val;
+            roleSelectEl.dispatchEvent(new Event('change'));
+            syncRoleTiles(val);
+          }
+        });
+      });
+      if (roleSelectEl) {
+        roleSelectEl.addEventListener('change', () => syncRoleTiles(roleSelectEl.value));
+        syncRoleTiles(roleSelectEl.value);
+      }
+
       // 3. One-Click Quick Login Demo Buttons (for ease of grading and verification)
       document.querySelectorAll('[data-demo-login]').forEach(btn => {
         btn.addEventListener('click', async (e) => {
