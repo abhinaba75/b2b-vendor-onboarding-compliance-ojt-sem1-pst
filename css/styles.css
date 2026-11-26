@@ -1026,7 +1026,7 @@ textarea:focus-visible,
 #view-auth .form-select {
   background-color: #FFFFFF;
   color: var(--portal-slate-900);
-  border: 1.5px solid #94A3B8;
+  border: 1.5px solid #475569;
   border-radius: 6px;
   font-size: 0.88rem;
   min-height: 38px;
@@ -1047,7 +1047,7 @@ textarea:focus-visible,
 }
 
 #view-auth .form-control::placeholder {
-  color: #64748B;
+  color: #475569;
   opacity: 1;
 }
 
@@ -1059,25 +1059,25 @@ textarea:focus-visible,
 }
 
 #view-auth .input-group-text {
-  background-color: #F1F5F9 !important;
-  color: var(--portal-slate-800) !important;
-  border: 1.5px solid #94A3B8;
+  background-color: #E2E8F0 !important;
+  color: var(--portal-slate-900) !important;
+  border: 1.5px solid #475569;
   border-right: 0;
 }
 
 #view-auth .input-group .form-control {
-  border-left: 1.5px solid #94A3B8;
+  border-left: 1.5px solid #475569;
 }
 
 #view-auth .btn-toggle-password {
-  border: 1.5px solid #94A3B8;
+  border: 1.5px solid #475569;
   border-left: 0;
-  background-color: #F8FAFC;
-  color: #334155;
+  background-color: #E2E8F0;
+  color: var(--portal-slate-900);
 }
 
 #view-auth .btn-toggle-password:hover {
-  background-color: #E2E8F0;
+  background-color: #CBD5E1;
   color: var(--portal-navy);
 }
 
@@ -1103,9 +1103,16 @@ textarea:focus-visible,
   color: #FFFFFF;
 }
 
+#view-auth .btn-success:disabled {
+  background-color: #334155;
+  border-color: #334155;
+  color: #FFFFFF;
+  opacity: 0.85;
+}
+
 #view-auth #demoPersonaSection {
-  background-color: #F1F5F9 !important;
-  border-top: 1.5px solid #CBD5E1 !important;
+  background-color: #E2E8F0 !important;
+  border-top: 1.5px solid #64748B !important;
   color: var(--portal-slate-900);
 }
 
