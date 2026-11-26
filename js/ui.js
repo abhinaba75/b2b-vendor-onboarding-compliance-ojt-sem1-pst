@@ -71,6 +71,23 @@
   let riskChartInstance = null;
   let currentReviewVendor = null;
 
+  function getScopedCompanyId() {
+    const u = (window.PortalAuth && typeof window.PortalAuth.getCurrentUser === 'function')
+      ? window.PortalAuth.getCurrentUser()
+      : null;
+    if (!u || u.role === 'superadmin') return null;
+    return u.companyId || '__unassigned__';
+  }
+
+  function getScopedVendors() {
+    if (!window.LocalDB) return [];
+    const cid = getScopedCompanyId();
+    if (typeof window.LocalDB.getVendorsForCompany === 'function') {
+      return window.LocalDB.getVendorsForCompany(cid);
+    }
+    return window.LocalDB.getVendors() || [];
+  }
+
   /* ==========================================================================
      2. INITIALIZATION & SHELL ROUTING
      ========================================================================== */
@@ -798,8 +815,9 @@
     if (state.form.isEinVerified) points += 10;
 
     let reqs = [];
+    const curScopeCompId = getScopedCompanyId();
     const schema = (window.LocalDB && typeof window.LocalDB.getRequirementSchema === 'function')
-      ? window.LocalDB.getRequirementSchema()
+      ? window.LocalDB.getRequirementSchema(curScopeCompId === '__unassigned__' ? null : curScopeCompId)
       : null;
     if (schema && schema.customDocumentTypes && schema.customDocumentTypes.length > 0) {
       reqs = schema.customDocumentTypes;
@@ -911,8 +929,9 @@
 
     if (state.form.currentStep === 2) {
       let requirements = [];
+      const curScopeCompId = getScopedCompanyId();
       const schema = (window.LocalDB && typeof window.LocalDB.getRequirementSchema === 'function') 
-        ? window.LocalDB.getRequirementSchema() 
+        ? window.LocalDB.getRequirementSchema(curScopeCompId === '__unassigned__' ? null : curScopeCompId) 
         : null;
       if (schema && schema.customDocumentTypes && schema.customDocumentTypes.length > 0) {
         requirements = schema.customDocumentTypes;
@@ -1176,7 +1195,11 @@
     }
 
     const vendorPayload = {
-      id: 'VEN-' + Math.floor(1000 + Math.random() * 9000),
+      ...(existingVendor || {}),
+      id: existingVendor ? existingVendor.id : ('VEN-' + Math.floor(1000 + Math.random() * 9000)),
+      userId: curUser ? curUser.uid : (existingVendor ? existingVendor.userId : undefined),
+      companyId: (existingVendor && existingVendor.companyId) || (curUser && curUser.companyId) || null,
+      targetCompanyName: (existingVendor && existingVendor.targetCompanyName) || (curUser && curUser.targetCompanyName) || '',
       name: document.getElementById('vendorLegalName')?.value.trim() || 'New Vendor LLC',
       dba: document.getElementById('vendorDba')?.value.trim() || '',
       category: state.form.selectedCategory,
@@ -1287,6 +1310,7 @@
         <div class="d-flex justify-content-between align-items-start mb-4">
           <div>
             <span class="badge bg-primary text-white mb-2">${vendor.id || 'VEN-PENDING'}</span>
+            ${vendor.targetCompanyName ? `<span class="badge bg-info-subtle text-info-emphasis border border-info-subtle mb-2 ms-1">Target Company: ${vendor.targetCompanyName}</span>` : ''}
             <h4 class="fw-bold text-dark mb-1">${vendor.name || 'Vendor Organization'}</h4>
             <div class="text-muted small"><i class="bi bi-tag-fill me-1"></i> ${vendor.category || 'General'} • Submitted: ${vendor.submissionDate ? new Date(vendor.submissionDate).toLocaleDateString() : 'Active Session'}</div>
           </div>
@@ -2250,26 +2274,31 @@
           btn.addEventListener('click', () => {
             const dId = btn.getAttribute('data-doc-id');
             const doc = (vendor.docs || []).find(d => String(d.docId || '') === dId || String(docs.indexOf(d)) === dId);
-            if (!doc) return;
+            const revInput = document.getElementById(`docRevReasonInput_${dId}`);
+            const revForm = document.getElementById(`docRevForm_${dId}`);
+            const reason = revInput ? revInput.value.trim() : '';
 
-            const reason = prompt(`Provide mandatory revision / re-upload reason for "${doc.docName || 'this certification'}":`);
-            if (reason === null) return; // User pressed Cancel
-            if (!reason.trim()) {
-              showErrorToast('Action Required: You must specify a mandatory revision reason to request re-upload.', 'Reason Mandatory');
+            if (!doc) return;
+            if (!reason) {
+              if (revInput) {
+                revInput.classList.add('is-invalid');
+                revInput.focus();
+              }
+              showErrorToast('Action Required: Specify a revision reason before submitting.', 'Reason Mandatory');
               return;
             }
 
             doc.docStatus = 'Revision Requested';
-            doc.revisionReason = reason.trim();
+            doc.revisionReason = reason;
 
             if (window.LocalDB) {
               window.LocalDB.updateVendor(vendor.id, { docs: vendor.docs, status: 'Pending Review' });
               window.LocalDB.addAuditLog(
                 'Procurement Manager',
                 'manager',
-                `Requested Document Revision: ${doc.docName} (Reason: ${reason.trim()})`,
+                `Requested Document Revision: ${doc.docName} (Reason: ${reason})`,
                 vendor.id,
-                { reason: reason.trim() }
+                { reason }
               );
             }
 
@@ -2277,9 +2306,10 @@
             if (slot) {
               slot.innerHTML = '<span class="badge bg-danger-subtle text-danger border border-danger-subtle"><i class="bi bi-arrow-repeat me-1"></i> Revision Requested</span>';
             }
+            if (revForm) revForm.classList.add('d-none');
 
-            showToast(`Re-upload requested for "${doc.docName}". Slot will be flagged in red on Vendor dashboard with reason: "${reason.trim()}".`, 'warning', 'Revision Dispatched');
-            refreshUIWithVendors(window.LocalDB.getVendors());
+            showToast(`Re-upload requested for "${doc.docName}". Reason: "${reason}".`, 'warning', 'Revision Dispatched');
+            refreshUIWithVendors(getScopedVendors());
           });
         });
       }
@@ -3564,6 +3594,8 @@
   window.PortalUI.showTableSkeleton = showTableSkeleton;
   window.PortalUI.renderUploadRows = renderUploadRows;
   window.PortalUI.renderVendorTable = renderVendorTable;
+  window.PortalUI.refreshUIWithVendors = refreshUIWithVendors;
+  window.PortalUI.getScopedVendors = getScopedVendors;
   window.PortalUI.updateKPIs = updateKPIs;
   window.PortalUI.updateCharts = updateCharts;
   window.PortalUI.initCharts = initCharts;

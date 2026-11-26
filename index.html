@@ -144,7 +144,7 @@
                           <option value="admin">Operations Admin</option>
                         </select>
                       </div>
-                      <div class="col-md-6">
+                      <div class="col-md-6" id="signUpCategoryGroup">
                         <label for="signUpCategory" class="form-label small fw-semibold text-secondary">Industry Category</label>
                         <select class="form-select form-select-sm" id="signUpCategory">
                           <option value="Logistics / Freight">Logistics / Freight</option>
@@ -155,10 +155,33 @@
                       </div>
                     </div>
 
-                    <div class="mb-3">
-                      <label for="signUpCompany" class="form-label small fw-semibold text-secondary">Company Name <span class="text-danger">*</span></label>
-                      <input type="text" class="form-control form-control-sm" id="signUpCompany" placeholder="e.g. Acme Logistics LLC" required>
+                    <!-- Alert when 0 approved companies exist for Manager / Vendor sign-up -->
+                    <div class="alert alert-warning border-warning-subtle small py-2 mb-3 d-none" id="signUpNoCompanyAlert" role="alert">
+                      <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                      No approved companies are registered yet. A Super Admin must approve at least one <strong>Operations Admin</strong> before Managers or Vendors can register.
+                    </div>
+
+                    <!-- Operations Admin: Enter Company Name to Register (auto-created when approved by Super Admin) -->
+                    <div class="mb-3 d-none" id="signUpAdminCompanyGroup">
+                      <label for="signUpCompany" class="form-label small fw-semibold text-secondary">Company Name to Register <span class="text-danger">*</span></label>
+                      <input type="text" class="form-control form-control-sm" id="signUpCompany" placeholder="e.g. Horizon Procurement Corp">
+                      <div class="form-text" style="font-size: 0.72rem;">Upon Super Admin approval, this company becomes active for Managers &amp; Vendors.</div>
                       <div class="invalid-feedback">Company name is required.</div>
+                    </div>
+
+                    <!-- Vendor only: Enter Vendor Business Name -->
+                    <div class="mb-3" id="signUpVendorCompanyGroup">
+                      <label for="signUpVendorBusinessName" class="form-label small fw-semibold text-secondary">Your Vendor Business Name <span class="text-danger">*</span></label>
+                      <input type="text" class="form-control form-control-sm" id="signUpVendorBusinessName" placeholder="e.g. Acme Logistics LLC" required>
+                      <div class="invalid-feedback">Vendor business name is required.</div>
+                    </div>
+
+                    <!-- Manager & Vendor: Select Target Approved Company created by an approved Operations Admin -->
+                    <div class="mb-3" id="signUpTargetCompanyGroup">
+                      <label for="signUpTargetCompany" class="form-label small fw-semibold text-secondary" id="signUpTargetCompanyLabel">Select Target Approved Company <span class="text-danger">*</span></label>
+                      <select class="form-select form-select-sm" id="signUpTargetCompany" required></select>
+                      <div class="form-text" id="signUpTargetCompanyHelp" style="font-size: 0.72rem;">Select the approved Operations Admin company you are signing up under.</div>
+                      <div class="invalid-feedback">Please select an approved company.</div>
                     </div>
 
                     <div class="mb-3">
@@ -467,8 +490,8 @@
                   <div class="portal-card mb-4">
                     <div class="portal-card-header bg-white d-flex justify-content-between align-items-center">
                       <div>
-                        <div class="kpi-title text-warning-emphasis">Pending Admin Approvals</div>
-                        <div class="kpi-value text-warning-emphasis mt-1" id="superAdminKpiPending">0</div>
+                        <h3 class="h6 fw-bold text-dark mb-0">Operations Admin Approval Queue</h3>
+                        <div class="text-muted small">Review and approve newly registered Operations Administrator accounts</div>
                       </div>
                       <span class="badge bg-primary">Tier 1 Authorization</span>
                     </div>
@@ -628,13 +651,25 @@
                 </ul>
               </div>
 
-              <!-- Admin KPIs -->
-              <div class="row g-3 mb-4">
-                <div class="col-md-6">
-                  <div class="portal-card p-3">
-                    <div class="kpi-title text-warning-emphasis">Procurement Managers Pending Review</div>
-                    <div class="kpi-value text-warning-emphasis mt-1" id="adminKpiPendingManagers">0</div>
-                    <small class="text-muted">Requires Operations Admin authorization</small>
+              <div class="tab-content" id="adminTabContent">
+                <!-- ADM TAB 1: Queues -->
+                <div class="tab-pane fade show active" id="admTabOverviewPane" role="tabpanel" aria-labelledby="admTabOverviewBtn">
+                  <!-- Admin KPIs -->
+                  <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                      <div class="portal-card p-3">
+                        <div class="kpi-title text-warning-emphasis">Procurement Managers Pending Review</div>
+                        <div class="kpi-value text-warning-emphasis mt-1" id="adminKpiPendingManagers">0</div>
+                        <small class="text-muted">Requires Operations Admin authorization</small>
+                      </div>
+                    </div>
+                    <div class="col-md-6">
+                      <div class="portal-card p-3">
+                        <div class="kpi-title text-info-emphasis">Vendor Sign-Ups Pending Escalation</div>
+                        <div class="kpi-value text-info-emphasis mt-1" id="adminKpiPendingVendors">0</div>
+                        <small class="text-muted">Unassigned vendor onboarding requests</small>
+                      </div>
+                    </div>
                   </div>
 
                   <!-- Manager Approval Queue Table -->
@@ -769,7 +804,10 @@
               <!-- Sub-tab Selector Pills -->
               <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
                 <div>
-                  <h2 class="h5 fw-bold text-dark mb-1">Vendor Onboarding &amp; Compliance Workspace</h2>
+                  <div class="d-flex align-items-center gap-2 mb-1">
+                    <h2 class="h5 fw-bold text-dark mb-0">Vendor Onboarding &amp; Compliance Workspace</h2>
+                    <span id="vendorTargetCompanyBadge" class="badge bg-info-subtle text-info-emphasis border border-info-subtle"></span>
+                  </div>
                   <div class="text-muted small">Submit regulatory documentation and monitor approval progress.</div>
                 </div>
 
@@ -1125,7 +1163,7 @@
 
                     <div class="col-6 col-md-6 col-xl">
                       <div class="portal-card kpi-card kpi-pending h-100 p-3">
-                        <div class="kpi-title text-warning-emphasis">Expiring Documents (&lt; 30/60/90 days)</div>
+                        <div class="kpi-title text-warning-emphasis" id="kpiExpiringHorizonLabel">Expiring Documents (&lt; 30d)</div>
                         <div class="kpi-value text-warning-emphasis mt-2" id="kpiExpiringSoon">--</div>
                         <div class="small text-muted mt-1"><i class="bi bi-clock-history me-1"></i> Horizon Risk Watch</div>
                       </div>
