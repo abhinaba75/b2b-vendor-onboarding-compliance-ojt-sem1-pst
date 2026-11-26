@@ -116,6 +116,12 @@
       return this.getPartition(PARTITIONS.VENDORS, []);
     }
 
+    getVendorsForCompany(companyId) {
+      const vendors = this.getVendors();
+      if (!companyId) return vendors;
+      return vendors.filter(v => v.companyId === companyId);
+    }
+
     saveVendors(vendors) {
       return this.setPartition(PARTITIONS.VENDORS, vendors);
     }
@@ -183,6 +189,21 @@
      */
     addAuditLog(actor, role, action, targetId, details = {}) {
       const logs = this.getAuditLogs();
+      let resolvedCompanyId = details && details.companyId ? details.companyId : null;
+      if (!resolvedCompanyId && actor && String(actor).includes('@')) {
+        const actorUser = this.getUserByEmail(actor);
+        if (actorUser && actorUser.companyId) resolvedCompanyId = actorUser.companyId;
+      }
+      if (!resolvedCompanyId && targetId) {
+        const targetUser = this.getUserById(targetId);
+        if (targetUser && targetUser.companyId) {
+          resolvedCompanyId = targetUser.companyId;
+        } else {
+          const targetVendor = this.getVendorById(targetId);
+          if (targetVendor && targetVendor.companyId) resolvedCompanyId = targetVendor.companyId;
+        }
+      }
+
       const newEntry = {
         id: 'LOG-' + Date.now() + '-' + Math.random().toString(36).substr(2, 5),
         timestamp: new Date().toISOString(),
@@ -190,6 +211,7 @@
         role: role || 'system',
         action: action,
         targetId: targetId || 'N/A',
+        companyId: resolvedCompanyId,
         details: details
       };
 
@@ -371,10 +393,14 @@
     }
 
     /**
-     * Retrieves Manager-configured compliance requirements schema
+     * Retrieves Manager-configured compliance requirements schema (scoped by companyId if provided)
      */
-    getRequirementSchema() {
+    getRequirementSchema(companyId = null) {
       const settings = this.getSystemSettings();
+      const perCompanyMap = settings.requirementSchemas || {};
+      if (companyId && perCompanyMap[companyId]) {
+        return perCompanyMap[companyId];
+      }
       return settings.requirementSchema || {
         requiredDocCount: 3,
         submissionDeadline: this.getDefaultDeadlineDate(14),
@@ -388,18 +414,26 @@
     }
 
     /**
-     * Persists Manager-configured compliance requirement schema
+     * Persists Manager-configured compliance requirement schema (scoped by companyId)
      */
-    saveRequirementSchema(schema) {
-      const updatedSettings = this.updateSystemSettings({ requirementSchema: schema });
+    saveRequirementSchema(schema, companyId = null) {
+      const settings = this.getSystemSettings();
+      let updatedSettings;
+      if (companyId) {
+        const map = { ...(settings.requirementSchemas || {}), [companyId]: schema };
+        updatedSettings = this.updateSystemSettings({ requirementSchemas: map });
+      } else {
+        updatedSettings = this.updateSystemSettings({ requirementSchema: schema });
+      }
       this.addAuditLog('Procurement Manager', 'manager', 'Updated Compliance Requirement Schema', 'SCHEMA', {
         docCount: schema.requiredDocCount,
-        deadline: schema.submissionDeadline
+        deadline: schema.submissionDeadline,
+        companyId: companyId || null
       });
       if (typeof window.dispatchEvent === 'function') {
-        window.dispatchEvent(new CustomEvent('manager:requirements-updated', { detail: schema }));
+        window.dispatchEvent(new CustomEvent('manager:requirements-updated', { detail: { schema, companyId } }));
       }
-      return updatedSettings.requirementSchema;
+      return companyId ? updatedSettings.requirementSchemas[companyId] : updatedSettings.requirementSchema;
     }
 
     getDefaultDeadlineDate(daysAhead = 14) {
@@ -615,7 +649,7 @@
           assignedApprover: null,
           createdAt: '2026-09-01T08:00:00.000Z'
         },
-        // 2. Admin (Pre-set active Admin)
+        // 2. Admin (Pre-set active Admin -> owns cmp_tv_ops)
         {
           uid: 'usr_admin_01',
           name: 'Eleanor Vance',
@@ -624,10 +658,14 @@
           role: 'admin',
           status: 'APPROVED',
           company: 'TrustVendor Operations',
+          companyId: 'cmp_tv_ops',
+          targetCompanyName: 'TrustVendor Operations',
           assignedApprover: 'superadmin@trustvendor.com',
+          assignedApproverEmail: 'superadmin@trustvendor.com',
+          assignedApproverRole: 'superadmin',
           createdAt: '2026-09-05T09:30:00.000Z'
         },
-        // 3. Procurement Manager (Pre-set active Manager)
+        // 3. Procurement Manager (Pre-set active Manager -> belongs to cmp_tv_ops)
         {
           uid: 'usr_manager_01',
           name: 'Mohd. Maaz Khan',
@@ -635,11 +673,15 @@
           password: 'Manager2026!',
           role: 'manager',
           status: 'APPROVED',
-          company: 'TrustVendor Procurement',
+          company: 'TrustVendor Operations',
+          companyId: 'cmp_tv_ops',
+          targetCompanyName: 'TrustVendor Operations',
           assignedApprover: 'admin@trustvendor.com',
+          assignedApproverEmail: 'admin@trustvendor.com',
+          assignedApproverRole: 'admin',
           createdAt: '2026-09-10T11:00:00.000Z'
         },
-        // 4. External Vendor (Approved Vendor with complete onboarding)
+        // 4. External Vendor (Approved Vendor under cmp_tv_ops)
         {
           uid: 'usr_vendor_apex',
           name: 'Marcus Brody',
@@ -648,8 +690,13 @@
           role: 'vendor',
           status: 'APPROVED',
           company: 'Apex Global Logistics Inc.',
+          companyId: 'cmp_tv_ops',
+          targetCompanyName: 'TrustVendor Operations',
+          category: 'Logistics / Freight',
           vendorId: 'VEN-4821',
           assignedApprover: 'manager@trustvendor.com',
+          assignedApproverEmail: 'manager@trustvendor.com',
+          assignedApproverRole: 'manager',
           createdAt: '2026-09-15T10:00:00.000Z'
         },
         {
@@ -695,10 +742,16 @@
           role: 'vendor',
           status: 'PENDING_APPROVAL',
           company: 'CloudScale Technologies LLC',
+          companyId: 'cmp_tv_ops',
+          targetCompanyName: 'TrustVendor Operations',
+          category: 'IT / Cloud Services',
+          vendorId: 'VEN-5912',
           assignedApprover: 'manager@trustvendor.com',
+          assignedApproverEmail: 'manager@trustvendor.com',
+          assignedApproverRole: 'manager',
           createdAt: '2026-10-20T14:30:00.000Z'
         },
-        // 6. Admin (Pending Approval - For testing Super Admin approval queue)
+        // 6. Admin (Pending Approval - approving creates 'TrustVendor EMEA Hub' company!)
         {
           uid: 'usr_admin_pending',
           name: 'Robert Hastings',
@@ -707,10 +760,13 @@
           role: 'admin',
           status: 'PENDING_APPROVAL',
           company: 'TrustVendor EMEA Hub',
+          companyId: null,
           assignedApprover: 'superadmin@trustvendor.com',
+          assignedApproverEmail: 'superadmin@trustvendor.com',
+          assignedApproverRole: 'superadmin',
           createdAt: '2026-10-22T08:15:00.000Z'
         },
-        // 7. Manager (Pending Approval - For testing Admin approval queue)
+        // 7. Manager (Pending Approval under cmp_tv_ops)
         {
           uid: 'usr_mgr_pending',
           name: 'Sophia Patel',
@@ -718,11 +774,38 @@
           password: 'Manager2026!',
           role: 'manager',
           status: 'PENDING_APPROVAL',
-          company: 'TrustVendor Direct Sourcing',
+          company: 'TrustVendor Operations',
+          companyId: 'cmp_tv_ops',
+          targetCompanyName: 'TrustVendor Operations',
           assignedApprover: 'admin@trustvendor.com',
+          assignedApproverEmail: 'admin@trustvendor.com',
+          assignedApproverRole: 'admin',
           createdAt: '2026-10-23T11:20:00.000Z'
         }
       ];
+
+      const initialCompanies = [
+        {
+          id: 'cmp_tv_ops',
+          name: 'TrustVendor Operations',
+          ownerAdminUid: 'usr_admin_01',
+          ownerAdminEmail: 'admin@trustvendor.com',
+          status: 'APPROVED',
+          createdAt: '2026-09-05T09:30:00.000Z',
+          approvedAt: '2026-09-05T09:30:00.000Z'
+        }
+      ];
+
+      const defaultSchema = {
+        requiredDocCount: 3,
+        submissionDeadline: this.getDefaultDeadlineDate(14),
+        customDocumentTypes: [
+          { id: 'w9_form', title: 'IRS Form W-9 / Taxpayer Identification', mandatory: true, description: 'Signed and dated within current tax year.' },
+          { id: 'cert_insurance', title: 'Commercial General / Carrier Liability Insurance ($1M)', mandatory: true, description: 'Certificate of Insurance with designated corporate entity.' },
+          { id: 'signed_nda', title: 'Corporate Non-Disclosure Agreement (Mutual NDA)', mandatory: true, description: 'Executed bilateral non-disclosure agreement.' },
+          { id: 'quality_safety_cert', title: 'Quality & Regulatory Certificate (ISO 9001 / SOC 2 / DOT)', mandatory: false, description: 'Operational compliance and audit report.' }
+        ]
+      };
 
       const initialSettings = {
         companyName: 'TrustVendor Global Inc.',
@@ -756,6 +839,8 @@
         {
           id: 'VEN-4821',
           userId: 'usr_vendor_apex',
+          companyId: 'cmp_tv_ops',
+          targetCompanyName: 'TrustVendor Operations',
           name: 'Apex Global Logistics Inc.',
           dba: 'Apex Freightways',
           category: 'Logistics / Freight',
@@ -765,7 +850,7 @@
           address: '1420 Freight Parkway, Chicago, IL 60607',
           status: 'Approved',
           tier: 'Tier 3',
-          assignedManager: 'Mohd. Maaz Khan',
+          assignedManager: 'manager@trustvendor.com',
           submissionDate: '2026-09-15T10:00:00.000Z',
           bankName: 'JPMorgan Chase Bank',
           routingNumber: '122105155',
@@ -783,6 +868,8 @@
         {
           id: 'VEN-5912',
           userId: 'usr_vendor_cloudscale',
+          companyId: 'cmp_tv_ops',
+          targetCompanyName: 'TrustVendor Operations',
           name: 'CloudScale Technologies LLC',
           dba: 'CloudScale DevOps',
           category: 'IT / Cloud Services',
@@ -792,7 +879,7 @@
           address: '400 Silicon Valley Way, San Jose, CA 95113',
           status: 'Pending Review',
           tier: 'Tier 2',
-          assignedManager: 'Mohd. Maaz Khan',
+          assignedManager: 'manager@trustvendor.com',
           submissionDate: '2026-10-18T14:30:00.000Z',
           bankName: 'Silicon Valley Bank',
           routingNumber: '121140399',
@@ -809,6 +896,8 @@
         {
           id: 'VEN-6204',
           userId: 'usr_vendor_vanguard',
+          companyId: 'cmp_tv_ops',
+          targetCompanyName: 'TrustVendor Operations',
           name: 'Vanguard Industrial Supplies',
           dba: 'Vanguard Steel Works',
           category: 'Manufacturing / Raw Materials',
@@ -818,7 +907,7 @@
           address: '880 Foundry Road, Cleveland, OH 44114',
           status: 'Blocked',
           tier: 'Tier 1',
-          assignedManager: 'Mohd. Maaz Khan',
+          assignedManager: 'manager@trustvendor.com',
           submissionDate: '2026-08-01T09:15:00.000Z',
           bankName: 'PNC Bank',
           routingNumber: '041000124',
@@ -835,6 +924,8 @@
         {
           id: 'VEN-7108',
           userId: 'usr_vendor_stratton',
+          companyId: 'cmp_tv_ops',
+          targetCompanyName: 'TrustVendor Operations',
           name: 'Stratton & Cross Consulting LLP',
           dba: 'Stratton Cross Advisory',
           category: 'Consulting / Professional Services',
@@ -844,7 +935,7 @@
           address: '750 3rd Avenue, New York, NY 10017',
           status: 'Approved',
           tier: 'Tier 3',
-          assignedManager: 'Mohd. Maaz Khan',
+          assignedManager: 'manager@trustvendor.com',
           submissionDate: '2026-09-28T16:45:00.000Z',
           bankName: 'Citibank N.A.',
           routingNumber: '021000089',
@@ -878,9 +969,10 @@
           timestamp: '2026-09-05T09:30:00.000Z',
           actor: 'superadmin@trustvendor.com',
           role: 'superadmin',
-          action: 'Approved Admin Account',
+          action: 'Approved Admin Account & Auto-Created Company "TrustVendor Operations"',
           targetId: 'usr_admin_01',
-          details: { approvedUser: 'admin@trustvendor.com', role: 'admin' }
+          companyId: 'cmp_tv_ops',
+          details: { approvedUser: 'admin@trustvendor.com', role: 'admin', companyId: 'cmp_tv_ops' }
         },
         {
           id: 'LOG-003',
@@ -889,7 +981,8 @@
           role: 'admin',
           action: 'Approved Procurement Manager',
           targetId: 'usr_manager_01',
-          details: { approvedUser: 'manager@trustvendor.com', role: 'manager' }
+          companyId: 'cmp_tv_ops',
+          details: { approvedUser: 'manager@trustvendor.com', role: 'manager', companyId: 'cmp_tv_ops' }
         },
         {
           id: 'LOG-004',
@@ -898,7 +991,8 @@
           role: 'manager',
           action: 'Approved Vendor Account',
           targetId: 'usr_vendor_apex',
-          details: { company: 'Apex Global Logistics Inc.', vendorId: 'VEN-4821' }
+          companyId: 'cmp_tv_ops',
+          details: { company: 'Apex Global Logistics Inc.', vendorId: 'VEN-4821', companyId: 'cmp_tv_ops' }
         },
         {
           id: 'LOG-005',
@@ -907,7 +1001,8 @@
           role: 'vendor',
           action: 'Submitted Vendor Onboarding Dossier',
           targetId: 'VEN-5912',
-          details: { status: 'Pending Review', documentCount: 3 }
+          companyId: 'cmp_tv_ops',
+          details: { status: 'Pending Review', documentCount: 3, companyId: 'cmp_tv_ops' }
         }
       ];
 
