@@ -390,103 +390,242 @@
 
             <!-- ===============================================================
                  VIEW PANEL: #view-superadmin (Super Admin Governance Portal)
-                 WEEK 1 & 2 Deliverables: Root Super Admin Dashboard & Admin Queue
                  =============================================================== -->
             <section id="view-superadmin" class="portal-view-container d-none" aria-label="Super Admin Governance Portal">
               <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
                 <div>
-                  <div class="d-flex align-items-center gap-2">
+                  <div class="d-flex align-items-center gap-2 mb-1">
                     <span class="role-pill role-pill-superadmin">Root Governance</span>
                     <h2 class="h5 fw-bold text-dark mb-0">Super Admin Command Center</h2>
                   </div>
-                  <div class="text-muted small">Manage enterprise operational administrators, audit logs, and root system settings.</div>
+                  <div class="text-muted small">Manage junior hierarchy roles, review approval queues, inspect audit logs, and configure system policy.</div>
                 </div>
-                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#systemSettingsModal">
-                  <i class="bi bi-gear-wide-connected me-1"></i> System Settings &amp; Storage
-                </button>
+
+                <ul class="nav nav-pills" id="superAdminTabs" role="tablist">
+                  <li class="nav-item" role="presentation">
+                    <button class="nav-link active btn-sm" id="saTabOverviewBtn" data-bs-toggle="pill" data-bs-target="#saTabOverviewPane" type="button" role="tab" aria-controls="saTabOverviewPane" aria-selected="true">
+                      <i class="bi bi-speedometer2 me-1"></i> 1. Overview &amp; Queues
+                    </button>
+                  </li>
+                  <li class="nav-item" role="presentation">
+                    <button class="nav-link btn-sm" id="saTabUsersBtn" data-bs-toggle="pill" data-bs-target="#saTabUsersPane" type="button" role="tab" aria-controls="saTabUsersPane" aria-selected="false">
+                      <i class="bi bi-people-fill me-1"></i> 2. Manage Junior Users
+                    </button>
+                  </li>
+                  <li class="nav-item" role="presentation">
+                    <button class="nav-link btn-sm" id="saTabAuditBtn" data-bs-toggle="pill" data-bs-target="#saTabAuditPane" type="button" role="tab" aria-controls="saTabAuditPane" aria-selected="false">
+                      <i class="bi bi-journal-text me-1"></i> 3. Audit Logs
+                    </button>
+                  </li>
+                </ul>
               </div>
 
-              <!-- Super Admin KPIs -->
-              <div class="row g-3 mb-4">
-                <div class="col-md-4">
-                  <div class="portal-card p-3 border-warning-subtle">
-                    <div class="d-flex justify-content-between align-items-center">
+              <div class="tab-content" id="superAdminTabContent">
+                <!-- SA TAB 1: Overview & Queues -->
+                <div class="tab-pane fade show active" id="saTabOverviewPane" role="tabpanel" aria-labelledby="saTabOverviewBtn">
+                  <!-- Super Admin KPIs -->
+                  <div class="row g-3 mb-4">
+                    <div class="col-md-4">
+                      <div class="portal-card p-3 border-warning-subtle">
+                        <div class="d-flex justify-content-between align-items-center">
+                          <div>
+                            <div class="kpi-title text-warning-emphasis">Pending Admin Approvals</div>
+                            <div class="kpi-value text-warning-emphasis mt-1" id="superAdminKpiPending">0</div>
+                          </div>
+                          <i class="bi bi-person-check fs-1 text-warning opacity-50"></i>
+                        </div>
+                        <small class="text-muted">Awaiting root authority verification</small>
+                      </div>
+                    </div>
+                    <div class="col-md-4">
+                      <div class="portal-card p-3 border-success-subtle">
+                        <div class="d-flex justify-content-between align-items-center">
+                          <div>
+                            <div class="kpi-title text-success">Approved Enterprise Staff</div>
+                            <div class="kpi-value text-success mt-1" id="superAdminKpiStaff">0</div>
+                          </div>
+                          <i class="bi bi-people-fill fs-1 text-success opacity-50"></i>
+                        </div>
+                        <small class="text-muted">Active Operations Admins &amp; Managers</small>
+                      </div>
+                    </div>
+                    <div class="col-md-4">
+                      <div class="portal-card p-3 border-info-subtle">
+                        <div class="d-flex justify-content-between align-items-center">
+                          <div>
+                            <div class="kpi-title text-info-emphasis">Immutable Audit Events</div>
+                            <div class="kpi-value text-info-emphasis mt-1" id="superAdminKpiAudits">0</div>
+                          </div>
+                          <i class="bi bi-journal-text fs-1 text-info opacity-50"></i>
+                        </div>
+                        <small class="text-muted">Chronological governance audit ledger</small>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Admin Approval Queue Table -->
+                  <div class="portal-card mb-4">
+                    <div class="portal-card-header bg-white d-flex justify-content-between align-items-center">
                       <div>
                         <div class="kpi-title text-warning-emphasis">Pending Admin Approvals</div>
                         <div class="kpi-value text-warning-emphasis mt-1" id="superAdminKpiPending">0</div>
                       </div>
-                      <i class="bi bi-person-check fs-1 text-warning opacity-50"></i>
+                      <span class="badge bg-primary">Tier 1 Authorization</span>
                     </div>
-                    <small class="text-muted">Awaiting root authority verification</small>
-                  </div>
-                </div>
-                <div class="col-md-4">
-                  <div class="portal-card p-3 border-success-subtle">
-                    <div class="d-flex justify-content-between align-items-center">
-                      <div>
-                        <div class="kpi-title text-success">Approved Enterprise Staff</div>
-                        <div class="kpi-value text-success mt-1" id="superAdminKpiStaff">0</div>
-                      </div>
-                      <i class="bi bi-people-fill fs-1 text-success opacity-50"></i>
+                    <div class="table-responsive">
+                      <table class="table table-portal align-middle table-hover mb-0" aria-label="Admin Approval Queue Table">
+                        <thead>
+                          <tr>
+                            <th scope="col">Admin Candidate</th>
+                            <th scope="col">Company to Create</th>
+                            <th scope="col">Submission Date</th>
+                            <th scope="col">Status</th>
+                            <th scope="col" class="text-end">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody id="superAdminQueueTableBody">
+                          <!-- Populated dynamically by app.js -->
+                        </tbody>
+                      </table>
                     </div>
-                    <small class="text-muted">Active Operations Admins &amp; Managers</small>
                   </div>
-                </div>
-                <div class="col-md-4">
-                  <div class="portal-card p-3 border-info-subtle">
-                    <div class="d-flex justify-content-between align-items-center">
-                      <div>
-                        <div class="kpi-title text-info-emphasis">Immutable Audit Events</div>
-                        <div class="kpi-value text-info-emphasis mt-1" id="superAdminKpiAudits">0</div>
-                      </div>
-                      <i class="bi bi-journal-text fs-1 text-info opacity-50"></i>
-                    </div>
-                    <small class="text-muted">Chronological immutable audit log entries</small>
-                  </div>
-                </div>
-              </div>
 
-              <!-- Admin Approval Queue Table -->
-              <div class="portal-card mb-4">
-                <div class="portal-card-header bg-white d-flex justify-content-between align-items-center">
-                  <div>
-                    <h3 class="h6 fw-bold text-dark mb-0">Operations Admin Approval Queue</h3>
-                    <div class="text-muted small">Review and approve newly registered Operations Administrator accounts</div>
+                  <!-- Approved Enterprise Companies Registry (Auto-Created on Admin Approval) -->
+                  <div class="portal-card mb-4">
+                    <div class="portal-card-header bg-white d-flex justify-content-between align-items-center">
+                      <div>
+                        <h3 class="h6 fw-bold text-dark mb-0">Approved Enterprise Companies</h3>
+                        <div class="text-muted small">Companies automatically registered when Operations Admin sign-ups are approved</div>
+                      </div>
+                      <span class="badge bg-success-subtle text-success border border-success-subtle" id="superAdminCompanyCountBadge">0 Active</span>
+                    </div>
+                    <div class="table-responsive">
+                      <table class="table table-portal align-middle table-hover mb-0" aria-label="Registered Companies Table">
+                        <thead>
+                          <tr>
+                            <th scope="col">Company Name</th>
+                            <th scope="col">Owner Ops Admin</th>
+                            <th scope="col">Managers / Vendors</th>
+                            <th scope="col">Approved On</th>
+                            <th scope="col">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody id="superAdminCompaniesTableBody"></tbody>
+                      </table>
+                    </div>
                   </div>
-                  <span class="badge bg-primary">Tier 1 Authorization</span>
                 </div>
-                <div class="table-responsive">
-                  <table class="table table-portal align-middle table-hover mb-0" aria-label="Admin Approval Queue Table">
-                    <thead>
-                      <tr>
-                        <th scope="col">Admin Candidate</th>
-                        <th scope="col">Branch / Division</th>
-                        <th scope="col">Submission Date</th>
-                        <th scope="col">Status</th>
-                        <th scope="col" class="text-end">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody id="superAdminQueueTableBody">
-                      <!-- Populated dynamically by app.js -->
-                    </tbody>
-                  </table>
+
+                <!-- SA TAB 2: Manage All Junior Users (Admin, Manager, Vendor) -->
+                <div class="tab-pane fade" id="saTabUsersPane" role="tabpanel" aria-labelledby="saTabUsersBtn">
+                  <div class="portal-card mb-4">
+                    <div class="portal-card-header bg-white d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+                      <div>
+                        <h3 class="h6 fw-bold text-dark mb-0">Enterprise Junior Role Directory</h3>
+                        <div class="text-muted small">Edit details, reassign reporting hierarchy, suspend/reactivate, or remove Admins, Managers &amp; Vendors</div>
+                      </div>
+                      <button type="button" class="btn btn-portal-primary btn-sm" id="btnSaAddUser">
+                        <i class="bi bi-person-plus-fill me-1"></i> Provision Junior Account
+                      </button>
+                    </div>
+                    <div class="portal-card-body border-bottom bg-light py-2 px-3">
+                      <div class="row g-2 align-items-center">
+                        <div class="col-md-6">
+                          <input type="text" class="form-control form-control-sm" id="saUsersSearch" placeholder="Search by name, email, or organization...">
+                        </div>
+                        <div class="col-md-4">
+                          <select class="form-select form-select-sm" id="saUsersRoleFilter" aria-label="Filter by junior role">
+                            <option value="all">All Junior Roles</option>
+                            <option value="admin">Operations Admin</option>
+                            <option value="manager">Procurement Manager</option>
+                            <option value="vendor">External Vendor</option>
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="table-responsive">
+                      <table class="table table-portal align-middle table-hover mb-0" aria-label="Super Admin Junior Users Table">
+                        <thead>
+                          <tr>
+                            <th scope="col">User / Email</th>
+                            <th scope="col">Role</th>
+                            <th scope="col">Organization</th>
+                            <th scope="col">Assigned Supervisor</th>
+                            <th scope="col">Status</th>
+                            <th scope="col" class="text-end">Manage</th>
+                          </tr>
+                        </thead>
+                        <tbody id="superAdminUsersTableBody"></tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- SA TAB 3: Immutable Audit Logs -->
+                <div class="tab-pane fade" id="saTabAuditPane" role="tabpanel" aria-labelledby="saTabAuditBtn">
+                  <div class="portal-card mb-4">
+                    <div class="portal-card-header bg-white d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+                      <div>
+                        <h3 class="h6 fw-bold text-dark mb-0">Immutable System Audit Ledger</h3>
+                        <div class="text-muted small">Chronological record of authentication, role management, policy, and compliance events</div>
+                      </div>
+                      <button type="button" class="btn btn-outline-secondary btn-sm" id="btnSaExportAudit">
+                        <i class="bi bi-filetype-csv me-1"></i> Export Audit CSV
+                      </button>
+                    </div>
+                    <div class="portal-card-body border-bottom bg-light py-2 px-3">
+                      <input type="text" class="form-control form-control-sm" id="saAuditSearch" placeholder="Filter audit events by actor, action, or target ID...">
+                    </div>
+                    <div class="table-responsive">
+                      <table class="table table-portal align-middle table-hover mb-0" aria-label="System Audit Logs">
+                        <thead>
+                          <tr>
+                            <th scope="col">Timestamp</th>
+                            <th scope="col">Actor</th>
+                            <th scope="col">Role</th>
+                            <th scope="col">Action</th>
+                            <th scope="col">Target ID</th>
+                          </tr>
+                        </thead>
+                        <tbody id="superAdminAuditTableBody"></tbody>
+                      </table>
+                    </div>
+                  </div>
                 </div>
               </div>
             </section>
 
             <!-- ===============================================================
                  VIEW PANEL: #view-admin (Operations Admin Workspace)
-                 WEEK 1 & 2 Deliverables: Admin Approvals for Managers & Vendors
                  =============================================================== -->
             <section id="view-admin" class="portal-view-container d-none" aria-label="Operations Admin Workspace">
               <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
                 <div>
-                  <div class="d-flex align-items-center gap-2">
+                  <div class="d-flex align-items-center gap-2 mb-1">
                     <span class="role-pill role-pill-admin">Operations Admin</span>
+                    <span id="adminCompanyBadge" class="badge bg-light text-dark border"></span>
                     <h2 class="h5 fw-bold text-dark mb-0">Enterprise Operations Admin Portal</h2>
                   </div>
-                  <div class="text-muted small">Supervise procurement managers, vendor registrations, and operational compliance.</div>
+                  <div class="text-muted small">Supervise procurement managers, vendor registrations, hierarchy assignments, and operational policy.</div>
                 </div>
+
+                <ul class="nav nav-pills" id="adminTabs" role="tablist">
+                  <li class="nav-item" role="presentation">
+                    <button class="nav-link active btn-sm" id="admTabOverviewBtn" data-bs-toggle="pill" data-bs-target="#admTabOverviewPane" type="button" role="tab" aria-controls="admTabOverviewPane" aria-selected="true">
+                      <i class="bi bi-clipboard-check me-1"></i> 1. Approval Queues
+                    </button>
+                  </li>
+                  <li class="nav-item" role="presentation">
+                    <button class="nav-link btn-sm" id="admTabUsersBtn" data-bs-toggle="pill" data-bs-target="#admTabUsersPane" type="button" role="tab" aria-controls="admTabUsersPane" aria-selected="false">
+                      <i class="bi bi-people-fill me-1"></i> 2. Manage Staff &amp; Vendors
+                    </button>
+                  </li>
+                  <li class="nav-item" role="presentation">
+                    <button class="nav-link btn-sm" id="admTabAuditBtn" data-bs-toggle="pill" data-bs-target="#admTabAuditPane" type="button" role="tab" aria-controls="admTabAuditPane" aria-selected="false">
+                      <i class="bi bi-journal-text me-1"></i> 3. Operational Audit Logs
+                    </button>
+                  </li>
+                </ul>
               </div>
 
               <!-- Admin KPIs -->
@@ -497,57 +636,126 @@
                     <div class="kpi-value text-warning-emphasis mt-1" id="adminKpiPendingManagers">0</div>
                     <small class="text-muted">Requires Operations Admin authorization</small>
                   </div>
-                </div>
-                <div class="col-md-6">
-                  <div class="portal-card p-3">
-                    <div class="kpi-title text-info-emphasis">Vendor Sign-Ups Pending Escalation</div>
-                    <div class="kpi-value text-info-emphasis mt-1" id="adminKpiPendingVendors">0</div>
-                    <small class="text-muted">Unassigned vendor onboarding requests</small>
+
+                  <!-- Manager Approval Queue Table -->
+                  <div class="portal-card mb-4">
+                    <div class="portal-card-header bg-white">
+                      <h3 class="h6 fw-bold text-dark mb-0">Procurement Manager Approval Queue</h3>
+                      <div class="text-muted small">Authorize Procurement Leads to manage vendor onboarding policies</div>
+                    </div>
+                    <div class="table-responsive">
+                      <table class="table table-portal align-middle table-hover mb-0">
+                        <thead>
+                          <tr>
+                            <th scope="col">Manager Applicant</th>
+                            <th scope="col">Procurement Unit</th>
+                            <th scope="col">Application Date</th>
+                            <th scope="col">Status</th>
+                            <th scope="col" class="text-end">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody id="adminManagerQueueTableBody"></tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  <!-- Vendor Escalation Queue Table -->
+                  <div class="portal-card mb-4">
+                    <div class="portal-card-header bg-white">
+                      <h3 class="h6 fw-bold text-dark mb-0">Vendor Sign-Up Escalations</h3>
+                      <div class="text-muted small">Direct approval fallback for unassigned external vendors</div>
+                    </div>
+                    <div class="table-responsive">
+                      <table class="table table-portal align-middle table-hover mb-0">
+                        <thead>
+                          <tr>
+                            <th scope="col">Vendor Company</th>
+                            <th scope="col">Category</th>
+                            <th scope="col">Registration Date</th>
+                            <th scope="col">Status</th>
+                            <th scope="col" class="text-end">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody id="adminVendorQueueTableBody"></tbody>
+                      </table>
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <!-- Manager Approval Queue Table -->
-              <div class="portal-card mb-4">
-                <div class="portal-card-header bg-white">
-                  <h3 class="h6 fw-bold text-dark mb-0">Procurement Manager Approval Queue</h3>
-                  <div class="text-muted small">Authorize Procurement Leads to manage vendor onboarding policies</div>
+                <!-- ADM TAB 2: Manage Managers & Vendors -->
+                <div class="tab-pane fade" id="admTabUsersPane" role="tabpanel" aria-labelledby="admTabUsersBtn">
+                  <div class="portal-card mb-4">
+                    <div class="portal-card-header bg-white d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+                      <div>
+                        <h3 class="h6 fw-bold text-dark mb-0">Manage Procurement Managers &amp; Vendors</h3>
+                        <div class="text-muted small">Edit user accounts, reassign vendor supervision to specific Managers, or remove junior accounts</div>
+                      </div>
+                      <button type="button" class="btn btn-portal-primary btn-sm" id="btnAdmAddUser">
+                        <i class="bi bi-person-plus-fill me-1"></i> Provision Manager / Vendor
+                      </button>
+                    </div>
+                    <div class="portal-card-body border-bottom bg-light py-2 px-3">
+                      <div class="row g-2 align-items-center">
+                        <div class="col-md-6">
+                          <input type="text" class="form-control form-control-sm" id="admUsersSearch" placeholder="Search managers or vendors by name, email, or organization...">
+                        </div>
+                        <div class="col-md-4">
+                          <select class="form-select form-select-sm" id="admUsersRoleFilter" aria-label="Filter by junior role">
+                            <option value="all">Managers &amp; Vendors</option>
+                            <option value="manager">Procurement Manager</option>
+                            <option value="vendor">External Vendor</option>
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="table-responsive">
+                      <table class="table table-portal align-middle table-hover mb-0" aria-label="Operations Admin Junior Directory">
+                        <thead>
+                          <tr>
+                            <th scope="col">User / Email</th>
+                            <th scope="col">Role</th>
+                            <th scope="col">Organization</th>
+                            <th scope="col">Assigned Supervisor</th>
+                            <th scope="col">Status</th>
+                            <th scope="col" class="text-end">Manage</th>
+                          </tr>
+                        </thead>
+                        <tbody id="adminUsersTableBody"></tbody>
+                      </table>
+                    </div>
+                  </div>
                 </div>
-                <div class="table-responsive">
-                  <table class="table table-portal align-middle table-hover mb-0">
-                    <thead>
-                      <tr>
-                        <th scope="col">Manager Applicant</th>
-                        <th scope="col">Procurement Unit</th>
-                        <th scope="col">Application Date</th>
-                        <th scope="col">Status</th>
-                        <th scope="col" class="text-end">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody id="adminManagerQueueTableBody"></tbody>
-                  </table>
-                </div>
-              </div>
 
-              <!-- Vendor Escalation Queue Table -->
-              <div class="portal-card mb-4">
-                <div class="portal-card-header bg-white">
-                  <h3 class="h6 fw-bold text-dark mb-0">Vendor Sign-Up Escalations</h3>
-                  <div class="text-muted small">Direct approval fallback for unassigned external vendors</div>
-                </div>
-                <div class="table-responsive">
-                  <table class="table table-portal align-middle table-hover mb-0">
-                    <thead>
-                      <tr>
-                        <th scope="col">Vendor Company</th>
-                        <th scope="col">Category</th>
-                        <th scope="col">Registration Date</th>
-                        <th scope="col">Status</th>
-                        <th scope="col" class="text-end">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody id="adminVendorQueueTableBody"></tbody>
-                  </table>
+                <!-- ADM TAB 3: Operational Audit Logs -->
+                <div class="tab-pane fade" id="admTabAuditPane" role="tabpanel" aria-labelledby="admTabAuditBtn">
+                  <div class="portal-card mb-4">
+                    <div class="portal-card-header bg-white d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+                      <div>
+                        <h3 class="h6 fw-bold text-dark mb-0">Operational Activity Audit Log</h3>
+                        <div class="text-muted small">Audit history for Procurement Managers, Vendors, and compliance reviews</div>
+                      </div>
+                      <button type="button" class="btn btn-outline-secondary btn-sm" id="btnAdmExportAudit">
+                        <i class="bi bi-filetype-csv me-1"></i> Export Audit CSV
+                      </button>
+                    </div>
+                    <div class="portal-card-body border-bottom bg-light py-2 px-3">
+                      <input type="text" class="form-control form-control-sm" id="admAuditSearch" placeholder="Filter operational events by actor, action, or target ID...">
+                    </div>
+                    <div class="table-responsive">
+                      <table class="table table-portal align-middle table-hover mb-0" aria-label="Operational Audit Logs">
+                        <thead>
+                          <tr>
+                            <th scope="col">Timestamp</th>
+                            <th scope="col">Actor</th>
+                            <th scope="col">Role</th>
+                            <th scope="col">Action</th>
+                            <th scope="col">Target ID</th>
+                          </tr>
+                        </thead>
+                        <tbody id="adminAuditTableBody"></tbody>
+                      </table>
+                    </div>
+                  </div>
                 </div>
               </div>
             </section>
@@ -842,7 +1050,10 @@
               <!-- Manager Top Navigation Tabs -->
               <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
                 <div>
-                  <h2 class="h5 fw-bold text-dark mb-1">Procurement Management Workspace</h2>
+                  <div class="d-flex align-items-center gap-2 mb-1">
+                    <h2 class="h5 fw-bold text-dark mb-0">Procurement Management Workspace</h2>
+                    <span id="managerCompanyBadge" class="badge bg-primary-subtle text-primary border border-primary-subtle"></span>
+                  </div>
                   <div class="text-muted small">Configure compliance checklists, authorize vendors, and monitor expiration horizons.</div>
                 </div>
 
@@ -1114,7 +1325,7 @@
                   </div>
                 </div>
 
-                <!-- TAB PANE 2: VENDOR SIGN-UP APPROVAL QUEUE (STAGE 2) -->
+                <!-- TAB PANE 2: VENDOR SIGN-UP APPROVAL QUEUE & JUNIOR VENDOR MANAGEMENT -->
                 <div class="tab-pane fade" id="mgrTabApprovalsPane" role="tabpanel" aria-labelledby="mgrTabApprovalsBtn">
                   <div class="portal-card mb-4">
                     <div class="portal-card-header bg-white d-flex justify-content-between align-items-center">
@@ -1138,6 +1349,37 @@
                         <tbody id="managerPendingVendorsTableBody">
                           <!-- Injected dynamically by app.js -->
                         </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  <!-- Managed Vendor Directory (Edit / Reassign / Remove) -->
+                  <div class="portal-card mb-4">
+                    <div class="portal-card-header bg-white d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+                      <div>
+                        <h3 class="h6 fw-bold text-dark mb-0">Managed Vendor Accounts Directory</h3>
+                        <div class="text-muted small">Edit vendor details, reassign assigned manager, suspend/reactivate, or remove vendor accounts</div>
+                      </div>
+                      <button type="button" class="btn btn-portal-primary btn-sm" id="btnMgrAddUser">
+                        <i class="bi bi-person-plus-fill me-1"></i> Add Vendor Account
+                      </button>
+                    </div>
+                    <div class="portal-card-body border-bottom bg-light py-2 px-3">
+                      <input type="text" class="form-control form-control-sm" id="mgrVendorUsersSearch" placeholder="Search managed vendor accounts by name, email, or organization...">
+                    </div>
+                    <div class="table-responsive">
+                      <table class="table table-portal align-middle table-hover mb-0" aria-label="Managed Vendor Accounts Table">
+                        <thead>
+                          <tr>
+                            <th scope="col">Vendor / Email</th>
+                            <th scope="col">Role</th>
+                            <th scope="col">Organization</th>
+                            <th scope="col">Assigned Manager</th>
+                            <th scope="col">Status</th>
+                            <th scope="col" class="text-end">Manage</th>
+                          </tr>
+                        </thead>
+                        <tbody id="managerVendorsUsersTableBody"></tbody>
                       </table>
                     </div>
                   </div>
@@ -1266,6 +1508,17 @@
                 <strong id="reviewModalTerms" class="text-dark">--</strong>
               </div>
             </div>
+            <div class="col-12">
+              <div class="p-2 border rounded bg-light d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2">
+                <div class="flex-grow-1">
+                  <label for="reviewModalAssignedManager" class="text-muted d-block mb-1">Assigned Procurement Supervisor:</label>
+                  <div class="input-group input-group-sm">
+                    <select class="form-select form-select-sm" id="reviewModalAssignedManager"></select>
+                    <button type="button" class="btn btn-outline-primary" id="btnReviewReassignManager">Reassign</button>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
 
           <h6 class="fw-bold text-dark border-bottom pb-2 mb-3">
@@ -1307,6 +1560,9 @@
             </button>
           </div>
           <div class="ms-auto d-flex gap-2">
+            <button type="button" class="btn btn-outline-danger btn-sm" id="btnReviewDeleteVendor" title="Permanently remove this vendor dossier">
+              <i class="bi bi-trash me-1"></i> Remove Dossier
+            </button>
             <button type="button" class="btn btn-danger btn-sm" id="btnReviewRejectToggle">
               <i class="bi bi-x-circle me-1"></i> Reject Vendor
             </button>
@@ -1434,9 +1690,34 @@
               <i class="bi bi-arrow-counterclockwise me-1"></i> Reset Database to Factory Defaults
             </button>
           </div>
+        </div>
+        <div class="modal-footer bg-light py-2">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
-          <div class="mt-3 pt-3 border-top text-muted small text-center" style="font-size: 0.72rem;">
-            TrustVendor Enterprise Suite &bull; Engineering &amp; Architecture: <strong>Mohd. Maaz Khan</strong> &bull; <strong>Abhinaba Das</strong>
+  <!-- MODAL 5: ACCOUNT REJECTION REASON MODAL (Replaces native prompt/alert) -->
+  <div class="modal fade" id="accountRejectModal" tabindex="-1" aria-labelledby="accountRejectModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header bg-danger-subtle">
+          <h5 class="modal-title fw-bold text-danger" id="accountRejectModalLabel">
+            <i class="bi bi-x-octagon-fill me-2"></i> Reject Account Application
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-4">
+          <p class="small text-muted mb-3">
+            Please provide a formal justification for rejecting this account application. This reason will be recorded in the audit log and shown to the applicant.
+          </p>
+          <div class="mb-2">
+            <label for="accountRejectReasonInput" class="form-label fw-semibold small">
+              Mandatory Rejection Reason <span class="text-danger">*</span>
+            </label>
+            <textarea class="form-control" id="accountRejectReasonInput" rows="3" placeholder="e.g., Unverified corporate domain or incomplete registration details..." required></textarea>
+            <div class="invalid-feedback">Please enter a rejection reason before confirming.</div>
           </div>
         </div>
         <div class="modal-footer bg-light py-2">

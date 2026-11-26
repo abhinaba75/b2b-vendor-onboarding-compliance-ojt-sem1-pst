@@ -2010,6 +2010,17 @@
       tierEl.innerHTML = renderTierBadgeHtml(vendor.tier);
     }
 
+    // Populate Assigned Manager dropdown for dossier reassignment (scoped to vendor's companyId)
+    const assignSelect = document.getElementById('reviewModalAssignedManager');
+    if (assignSelect && window.PortalAuth && typeof window.PortalAuth.getEligibleSupervisors === 'function') {
+      const supervisors = window.PortalAuth.getEligibleSupervisors('vendor', vendor.companyId || getScopedCompanyId());
+      assignSelect.innerHTML = supervisors.map(sup => {
+        const label = `${sup.name} (${sup.email} • ${sup.role.toUpperCase()})`;
+        const isCurrent = (vendor.assignedManager === sup.email || vendor.assignedManager === sup.name);
+        return `<option value="${sup.email}" ${isCurrent ? 'selected' : ''}>${label}</option>`;
+      }).join('');
+    }
+
     const docsContainer = document.getElementById('reviewModalDocsList');
     if (docsContainer) {
       const docs = vendor.docs || [];
@@ -2108,6 +2119,16 @@
                         <i class="bi bi-arrow-repeat me-1"></i> Re-upload
                       </button>
                     </div>
+                  </div>
+                </div>
+                <div class="mt-2 pt-2 border-top d-none" id="docRevForm_${docKey}">
+                  <label class="form-label small fw-semibold text-danger mb-1" for="docRevReasonInput_${docKey}">
+                    Mandatory Revision / Re-upload Reason <span class="text-danger">*</span>
+                  </label>
+                  <div class="input-group input-group-sm">
+                    <input type="text" class="form-control" id="docRevReasonInput_${docKey}" placeholder="Specify missing signature, blurry scan, or expired coverage...">
+                    <button type="button" class="btn btn-outline-secondary btn-doc-rev-cancel" data-doc-id="${docKey}">Cancel</button>
+                    <button type="button" class="btn btn-danger btn-doc-rev-submit" data-doc-id="${docKey}">Send Request</button>
                   </div>
                 </div>
               </div>
@@ -2279,6 +2300,26 @@
     if (btnApprove) {
       btnApprove.addEventListener('click', () => {
         if (!currentReviewVendor) return;
+        const targetVendor = currentReviewVendor;
+
+        const dispatchApprove = () => {
+          const approvePayload = {
+            vendorId: targetVendor.id,
+            vendorName: targetVendor.name,
+            decision: 'Approved',
+            status: 'Approved',
+            timestamp: new Date().toISOString(),
+            managerRole: 'Procurement Manager'
+          };
+          window.dispatchEvent(new CustomEvent('vendor:approve', {
+            detail: approvePayload
+          }));
+          closeReviewModal();
+          showSuccessToast(
+            `Vendor ${targetVendor.name} (${targetVendor.id}) approved. Compliance status: Approved.`,
+            'Vendor Approved'
+          );
+        };
 
         const settings = window.LocalDB ? window.LocalDB.getSystemSettings() : { enforceExpiredCascade: true };
         const hasExpired = (targetVendor.docs || []).some(d => isDateExpired(d.expDate));
