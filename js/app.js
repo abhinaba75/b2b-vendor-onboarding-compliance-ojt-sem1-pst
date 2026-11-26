@@ -278,6 +278,7 @@
 
     bindDemoModeToggle() {
       const toggle = document.getElementById('toggleDemoMode');
+      const settingsToggle = document.getElementById('settingsEnvModeSwitch');
       const modeBadge = document.getElementById('modeIndicatorBadge');
       const demoSection = document.getElementById('demoPersonaSection');
       const superAdminHint = document.getElementById('superAdminHint');
@@ -285,6 +286,7 @@
 
       const updateUIForMode = (isDemo) => {
         if (toggle) toggle.checked = isDemo;
+        if (settingsToggle) settingsToggle.checked = isDemo;
         if (modeBadge) {
           if (isDemo) {
             modeBadge.className = 'badge rounded-pill bg-warning-subtle text-warning-emphasis border border-warning-subtle small fw-bold';
@@ -314,30 +316,74 @@
       const isDemo = window.LocalDB.isDemoMode();
       updateUIForMode(isDemo);
 
+      let pendingModeChange = null;
+      const confirmModalEl = document.getElementById('modeSwitchConfirmModal');
+      const confirmMsgEl = document.getElementById('modeSwitchConfirmMessage');
+      const btnConfirmSwitch = document.getElementById('btnConfirmModeSwitch');
+      const btnExportFirst = document.getElementById('btnModeSwitchExportFirst');
+
+      const applyModeSwitch = (isChecked) => {
+        const newMode = isChecked ? 'demo' : 'production';
+        window.LocalDB.setEnvironmentMode(newMode);
+        updateUIForMode(isChecked);
+
+        if (isChecked) {
+          window.PortalUI.showToast(
+            'Switched to Sandbox / Demo Stage with sample vendor profiles and quick test logins.',
+            'warning',
+            'Demo Stage Activated'
+          );
+        } else {
+          window.PortalUI.showSuccessToast(
+            'Switched to Live Production Mode. Clean database state initialized with zero sample vendors.',
+            'Production Mode Active'
+          );
+        }
+
+        if (window.PortalUI && typeof window.PortalUI.renderVendorTable === 'function') {
+          window.PortalUI.renderVendorTable(window.LocalDB.getVendors());
+        }
+        this.refreshActiveRoleViews();
+      };
+
+      const promptModeSwitch = (sourceSwitchEl, isChecked) => {
+        if (!confirmModalEl || typeof bootstrap === 'undefined') {
+          applyModeSwitch(isChecked);
+          return;
+        }
+        sourceSwitchEl.checked = !isChecked;
+        pendingModeChange = isChecked;
+        if (confirmMsgEl) {
+          confirmMsgEl.textContent = isChecked
+            ? 'Switching to Sandbox / Demo mode will replace all current localStorage data with sample demo accounts and vendors.'
+            : 'Switching to Live Production mode will clear all demo data and initialize a clean database state.';
+        }
+        bootstrap.Modal.getOrCreateInstance(confirmModalEl).show();
+      };
+
       if (toggle) {
-        toggle.addEventListener('change', (e) => {
-          const isChecked = e.target.checked;
-          const newMode = isChecked ? 'demo' : 'production';
-          window.LocalDB.setEnvironmentMode(newMode);
-          updateUIForMode(isChecked);
+        toggle.addEventListener('change', (e) => promptModeSwitch(toggle, e.target.checked));
+      }
+      if (settingsToggle) {
+        settingsToggle.addEventListener('change', (e) => promptModeSwitch(settingsToggle, e.target.checked));
+      }
 
-          if (isChecked) {
-            window.PortalUI.showToast(
-              'Switched to Sandbox / Demo Stage with sample vendor profiles and quick test logins.',
-              'warning',
-              'Demo Stage Activated'
-            );
-          } else {
-            window.PortalUI.showSuccessToast(
-              'Switched to Live Production Mode. Clean database state initialized with zero sample vendors.',
-              'Production Mode Active'
-            );
-          }
+      if (btnExportFirst) {
+        btnExportFirst.addEventListener('click', () => {
+          const btnExportJSON = document.getElementById('btnExportLocalDBJSON');
+          if (btnExportJSON) btnExportJSON.click();
+        });
+      }
 
-          // Re-render vendor table and refresh KPIs/charts
-          if (window.PortalUI && typeof window.PortalUI.renderVendorTable === 'function') {
-            window.PortalUI.renderVendorTable(window.LocalDB.getVendors());
+      if (btnConfirmSwitch) {
+        btnConfirmSwitch.addEventListener('click', () => {
+          if (pendingModeChange === null) return;
+          const targetChecked = pendingModeChange;
+          pendingModeChange = null;
+          if (confirmModalEl && typeof bootstrap !== 'undefined') {
+            bootstrap.Modal.getOrCreateInstance(confirmModalEl).hide();
           }
+          applyModeSwitch(targetChecked);
         });
       }
 
@@ -1674,11 +1720,16 @@
         ? window.PortalUI.getTodayDateString()
         : new Date().toLocaleDateString('en-CA');
 
+      const settings = (window.LocalDB && typeof window.LocalDB.getSystemSettings === 'function')
+        ? window.LocalDB.getSystemSettings()
+        : { maxFileSizeMB: 5 };
+      const maxMB = parseInt(settings.maxFileSizeMB || 5, 10);
+
       let html = `
         <div class="alert alert-light border small text-muted mb-4 d-flex align-items-center justify-content-between">
           <div>
             <i class="bi bi-info-circle-fill text-primary me-2"></i>
-            <strong>Manager Compliance Policy:</strong> Minimum <strong>${schema.requiredDocCount}</strong> valid PDFs required. Quota-Safe metadata extraction enforced.
+            <strong>Manager Compliance Policy:</strong> Minimum <strong>${schema.requiredDocCount}</strong> valid PDFs required (Max ${maxMB}MB each). Quota-Safe metadata extraction enforced.
           </div>
           <span class="badge bg-primary">${docsToRender.length} Configured Slots</span>
         </div>
@@ -1793,12 +1844,20 @@
 
           if (!file) return;
 
-          // Enforce .pdf validation
+          // Enforce .pdf validation & configurable maxFileSizeMB limit
+          const settings = window.LocalDB.getSystemSettings();
+          const maxMB = parseInt(settings.maxFileSizeMB || 5, 10);
           const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
           if (!isPdf) {
             window.PortalUI.showErrorToast('Action Required: Please attach a valid .pdf document format.', 'Invalid File Format');
             input.value = '';
             if (feedbackEl) feedbackEl.innerHTML = '<span class="text-danger fw-bold"><i class="bi bi-x-circle me-1"></i> Invalid format. Only .pdf accepted.</span>';
+            return;
+          }
+          if (file.size > maxMB * 1024 * 1024) {
+            window.PortalUI.showErrorToast(`File exceeds maximum upload limit of ${maxMB} MB configured in System Settings.`, 'File Too Large');
+            input.value = '';
+            if (feedbackEl) feedbackEl.innerHTML = `<span class="text-danger fw-bold"><i class="bi bi-x-circle me-1"></i> Exceeds ${maxMB} MB limit.</span>`;
             return;
           }
 
