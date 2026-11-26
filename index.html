@@ -1629,9 +1629,9 @@
     </div>
   </div>
 
-  <!-- MODAL 4: SYSTEM SETTINGS & DATA VAULT MODAL -->
+  <!-- MODAL 4: EDITABLE SYSTEM SETTINGS & DATA VAULT MODAL -->
   <div class="modal fade" id="systemSettingsModal" tabindex="-1" aria-labelledby="systemSettingsModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
       <div class="modal-content">
         <div class="modal-header bg-light">
           <h5 class="modal-title fw-bold text-dark" id="systemSettingsModalLabel">
@@ -1640,49 +1640,104 @@
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close Settings"></button>
         </div>
         <div class="modal-body p-4">
-          <div class="alert alert-light border small text-muted mb-3">
-            <i class="bi bi-info-circle-fill text-primary me-1"></i>
-            <strong>Enterprise Partitioned Storage:</strong> State is segregated across <code>vendors_db</code>, <code>audit_logs</code>, <code>mock_api_cache</code>, and <code>system_settings</code>.
-          </div>
+          <form id="systemSettingsForm" novalidate>
+            <h6 class="fw-bold text-dark small border-bottom pb-2 mb-3">
+              <i class="bi bi-sliders text-primary me-1"></i> Editable Governance &amp; Compliance Configuration
+            </h6>
 
-          <div class="list-group list-group-flush small mb-4">
-            <div class="list-group-item px-0 d-flex justify-content-between align-items-center">
-              <span>Environment Stage</span>
-              <span id="settingsModalModeBadge" class="badge bg-success">Production Mode</span>
+            <div class="row g-3 mb-3">
+              <div class="col-md-6">
+                <label for="settingCompanyName" class="form-label small fw-semibold text-dark">Portal Organization Name</label>
+                <input type="text" class="form-control form-control-sm" id="settingCompanyName" required placeholder="e.g., TrustVendor Global Inc.">
+              </div>
+
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-dark d-block">Environment Stage</label>
+                <div class="form-control form-control-sm bg-light d-flex align-items-center justify-content-between">
+                  <span id="settingsModalModeBadge" class="badge bg-success">Production Mode</span>
+                  <div class="form-check form-switch m-0">
+                    <input class="form-check-input" type="checkbox" role="switch" id="settingsEnvModeSwitch" aria-label="Toggle Demo Sandbox Mode">
+                    <label class="form-check-label small" for="settingsEnvModeSwitch">Demo Stage</label>
+                  </div>
+                </div>
+              </div>
+
+              <div class="col-md-4">
+                <label for="settingExpiryDays" class="form-label small fw-semibold text-dark">Expiring Document Alert Horizon</label>
+                <select class="form-select form-select-sm" id="settingExpiryDays">
+                  <option value="15">15 Days</option>
+                  <option value="30">30 Days (Default)</option>
+                  <option value="60">60 Days</option>
+                  <option value="90">90 Days</option>
+                </select>
+              </div>
+
+              <div class="col-md-4">
+                <label for="settingMaxFileSize" class="form-label small fw-semibold text-dark">Max PDF Upload Limit</label>
+                <select class="form-select form-select-sm" id="settingMaxFileSize">
+                  <option value="2">2 MB</option>
+                  <option value="5">5 MB (Default)</option>
+                  <option value="10">10 MB</option>
+                </select>
+              </div>
+
+              <div class="col-md-4">
+                <label for="settingToastDelay" class="form-label small fw-semibold text-dark">Toast Auto-Dismiss Duration</label>
+                <select class="form-select form-select-sm" id="settingToastDelay">
+                  <option value="3000">3.0 Seconds</option>
+                  <option value="4500">4.5 Seconds (Default)</option>
+                  <option value="7000">7.0 Seconds</option>
+                </select>
+              </div>
             </div>
-            <div class="list-group-item px-0 d-flex justify-content-between align-items-center">
-              <span>Conservative 1-Expired-Doc Cascade Rule</span>
-              <span class="badge bg-success">Active / Enforced</span>
+
+            <div class="list-group list-group-flush small mb-4 border rounded px-3">
+              <div class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                <div>
+                  <div class="fw-semibold text-dark">Enforce 1-Expired-Doc Conservative Downgrade</div>
+                  <div class="text-muted" style="font-size: 0.78rem;">Requires override confirmation to approve dossiers with expired certifications and triggers danger cascade alerts.</div>
+                </div>
+                <div class="form-check form-switch m-0 ms-3">
+                  <input class="form-check-input" type="checkbox" role="switch" id="settingExpiredCascade">
+                </div>
+              </div>
+
+              <div class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                <div>
+                  <div class="fw-semibold text-dark">Enable Automated Expiration Toast Scanner</div>
+                  <div class="text-muted" style="font-size: 0.78rem;">Automatically scans vendor document expirations and cascades alerts when opening governance views.</div>
+                </div>
+                <div class="form-check form-switch m-0 ms-3">
+                  <input class="form-check-input" type="checkbox" role="switch" id="settingEnableExpiryToasts">
+                </div>
+              </div>
             </div>
-            <div class="list-group-item px-0 d-flex justify-content-between align-items-center">
-              <span>Risk Scoring Engine Horizon</span>
-              <span class="text-dark fw-bold">30 / 60 / 90 Days</span>
+
+            <div class="d-flex justify-content-end mb-4">
+              <button type="submit" class="btn btn-portal-primary btn-sm px-4" id="btnSaveSystemSettings">
+                <i class="bi bi-save me-1"></i> Save Settings
+              </button>
             </div>
-            <div class="list-group-item px-0 d-flex justify-content-between align-items-center">
-              <span>Quota-Safe PDF Metadata Mode</span>
-              <span class="text-success fw-bold">Enabled</span>
-            </div>
-            <div class="list-group-item px-0 d-flex justify-content-between align-items-center">
-              <span>Role-Based Access Control (RBAC)</span>
-              <span class="badge bg-primary">Enterprise Enforced</span>
-            </div>
-          </div>
+          </form>
 
           <h6 class="fw-bold text-dark small border-bottom pb-2 mb-3">
-            <i class="bi bi-arrow-down-up text-primary me-1"></i> Data Portability &amp; Backups
+            <i class="bi bi-arrow-down-up text-primary me-1"></i> Data Portability &amp; Vault Backups
           </h6>
           
-          <div class="d-grid gap-2 mb-3">
-            <button type="button" class="btn btn-outline-primary btn-sm d-flex align-items-center justify-content-center gap-2" id="btnExportLocalDBJSON">
-              <i class="bi bi-download"></i>
-              <span>Export Full State (Download JSON)</span>
-            </button>
-            
-            <label class="btn btn-outline-secondary btn-sm d-flex align-items-center justify-content-center gap-2 mb-0" for="inputImportLocalDBJSON" style="cursor: pointer;">
-              <i class="bi bi-upload"></i>
-              <span>Import State from JSON File</span>
-            </label>
-            <input type="file" id="inputImportLocalDBJSON" accept=".json,application/json" class="d-none">
+          <div class="row g-2 mb-3">
+            <div class="col-md-6">
+              <button type="button" class="btn btn-outline-primary btn-sm w-100 d-flex align-items-center justify-content-center gap-2" id="btnExportLocalDBJSON">
+                <i class="bi bi-download"></i>
+                <span>Export Full State (JSON)</span>
+              </button>
+            </div>
+            <div class="col-md-6">
+              <label class="btn btn-outline-secondary btn-sm w-100 d-flex align-items-center justify-content-center gap-2 mb-0" for="inputImportLocalDBJSON" style="cursor: pointer;">
+                <i class="bi bi-upload"></i>
+                <span>Import State (JSON)</span>
+              </label>
+              <input type="file" id="inputImportLocalDBJSON" accept=".json,application/json" class="d-none">
+            </div>
           </div>
 
           <div class="border-top pt-3">

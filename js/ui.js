@@ -3120,7 +3120,13 @@
   function runAutomatedExpirationAlertScanner(force = false) {
     if (!window.LocalDB) return;
 
-    const vendors = window.LocalDB.getVendors();
+    const settings = typeof window.LocalDB.getSystemSettings === 'function'
+      ? window.LocalDB.getSystemSettings()
+      : { enableExpiryToasts: true, expiryWarningDays: 30, enforceExpiredCascade: true };
+
+    if (settings.enableExpiryToasts === false) return;
+
+    const vendors = getScopedVendors();
     if (!vendors || !vendors.length) return;
 
     // Session throttle to prevent alert fatigue (max once every 45s unless forced)
@@ -3134,6 +3140,8 @@
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
+    const warningHorizonDays = parseInt(settings.expiryWarningDays || 30, 10);
+    const enforceCascade = settings.enforceExpiredCascade !== false;
     const alerts = [];
 
     vendors.forEach(vendor => {
@@ -3152,19 +3160,21 @@
           alerts.push({
             type: 'danger',
             title: `Expired Document Alert: ${vendorName}`,
-            message: `"${docName}" expired ${Math.abs(diffDays)} day(s) ago (${doc.expDate}). Conservative Blocked downgrade enforced.`
+            message: enforceCascade
+              ? `"${docName}" expired ${Math.abs(diffDays)} day(s) ago (${doc.expDate}). Conservative Blocked downgrade enforced.`
+              : `"${docName}" expired ${Math.abs(diffDays)} day(s) ago (${doc.expDate}). Renewal requested.`
           });
-        } else if (importance === 'High' && diffDays <= 30) {
+        } else if (importance === 'High' && diffDays <= warningHorizonDays) {
           alerts.push({
             type: 'warning',
             title: `[High Priority Alert] ${vendorName}`,
-            message: `"${docName}" expires in ${diffDays} day(s) on ${doc.expDate} (≤ 30d horizon). Action Required.`
+            message: `"${docName}" expires in ${diffDays} day(s) on ${doc.expDate} (≤ ${warningHorizonDays}d horizon). Action Required.`
           });
-        } else if (importance === 'Medium' && diffDays <= 15) {
+        } else if (importance === 'Medium' && diffDays <= Math.min(15, warningHorizonDays)) {
           alerts.push({
             type: 'warning',
             title: `[Medium Priority Alert] ${vendorName}`,
-            message: `"${docName}" expires in ${diffDays} day(s) on ${doc.expDate} (≤ 15d horizon).`
+            message: `"${docName}" expires in ${diffDays} day(s) on ${doc.expDate} (≤ ${Math.min(15, warningHorizonDays)}d horizon).`
           });
         }
       });
@@ -3183,8 +3193,13 @@
 
   function bindTeammateCustomEventConsumers() {
     window.addEventListener('vendor:form-submit', (e) => {
-      const newVendor = e.detail;
-      state.table.allVendors.unshift(newVendor);
+      const submittedVendor = e.detail;
+      const idx = state.table.allVendors.findIndex(v => v.id === submittedVendor.id);
+      if (idx >= 0) {
+        state.table.allVendors[idx] = submittedVendor;
+      } else {
+        state.table.allVendors.unshift(submittedVendor);
+      }
       refreshUIWithVendors(state.table.allVendors);
     });
 
@@ -3214,14 +3229,14 @@
 
     window.addEventListener('localdb:state-imported', () => {
       if (window.LocalDB && typeof window.LocalDB.getVendors === 'function') {
-        state.table.allVendors = window.LocalDB.getVendors();
+        state.table.allVendors = getScopedVendors();
         refreshUIWithVendors(state.table.allVendors);
       }
     });
 
     window.addEventListener('localdb:mode-changed', () => {
       if (window.LocalDB && typeof window.LocalDB.getVendors === 'function') {
-        state.table.allVendors = window.LocalDB.getVendors() || [];
+        state.table.allVendors = getScopedVendors();
         refreshUIWithVendors(state.table.allVendors);
       }
     });
@@ -3245,8 +3260,17 @@
     let mfgCount = 0;
     let conCount = 0;
 
+    const settings = (window.LocalDB && typeof window.LocalDB.getSystemSettings === 'function')
+      ? window.LocalDB.getSystemSettings()
+      : { expiryWarningDays: 30 };
+    const warningDays = parseInt(settings.expiryWarningDays || 30, 10);
+    const horizonLabel = document.getElementById('kpiExpiringHorizonLabel');
+    if (horizonLabel) {
+      horizonLabel.textContent = `Expiring Documents (< ${warningDays}d)`;
+    }
+
     const now = new Date().getTime();
-    const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
+    const warningMs = warningDays * 24 * 60 * 60 * 1000;
 
     vendors.forEach(v => {
       if (v.status === 'Approved' || v.status === 'Compliant') compliant++;
@@ -3454,7 +3478,7 @@
     const toastDelay = parseInt(settings.toastDelayMs || 4500, 10);
 
     const toastHtml = `
-      <div id="${toastId}" class="toast portal-toast ${borderClass} bg-white mb-2 shadow-lg" role="alert" aria-live="assertive" aria-atomic="true" data-bs-delay="4500">
+      <div id="${toastId}" class="toast portal-toast ${borderClass} bg-white mb-2 shadow-lg" role="alert" aria-live="assertive" aria-atomic="true" data-bs-delay="${toastDelay}">
         <div class="toast-header bg-white border-bottom-0 pb-1 pt-2">
           <i class="bi ${iconClass} me-2 fs-6"></i>
           <strong class="me-auto text-dark" style="font-size:0.875rem;">${title}</strong>
