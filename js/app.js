@@ -600,6 +600,11 @@
     },
 
     handleSignOut() {
+      localStorage.removeItem('tv_vendor_draft');
+      if (window.PortalUI && window.PortalUI.state && window.PortalUI.state.form) {
+        window.PortalUI.state.form.uploadedDocuments = {};
+        window.PortalUI.state.form.isEinVerified = false;
+      }
       window.PortalAuth.signOut();
       window.PortalUI.showToast('You have been signed out safely.', 'info', 'Session Ended');
     },
@@ -1654,14 +1659,43 @@
       const emailInput = document.getElementById('vendorEmail');
       const phoneInput = document.getElementById('vendorPhone');
       const categorySelect = document.getElementById('vendorCategory');
+      const einInput = document.getElementById('vendorEin');
+      const einBadge = document.getElementById('einStatusBadge');
+      const dbaInput = document.getElementById('vendorDba');
+      const addressInput = document.getElementById('vendorAddress');
+      const signatoryInput = document.getElementById('signatoryName');
+      const certifyCheck = document.getElementById('certifyAgreement');
 
       if (nameInput) nameInput.value = vendorRecord.name || '';
       if (emailInput) emailInput.value = vendorRecord.email || user.email || '';
-      if (phoneInput && vendorRecord.phone) phoneInput.value = vendorRecord.phone;
+      if (phoneInput) phoneInput.value = vendorRecord.phone || user.phone || '';
       if (categorySelect && vendorRecord.category) categorySelect.value = vendorRecord.category;
+      if (einInput) einInput.value = vendorRecord.ein || '';
+      if (dbaInput) dbaInput.value = vendorRecord.dba || '';
+      if (addressInput) addressInput.value = vendorRecord.address || '';
+      if (signatoryInput) signatoryInput.value = vendorRecord.signatory || '';
+      if (certifyCheck) certifyCheck.checked = !!(vendorRecord.signatory || vendorRecord.status === 'Approved');
 
-      // 3. Render submission deadline banner & active countdown timer
-      const schema = window.LocalDB.getRequirementSchema();
+      if (window.PortalUI && window.PortalUI.state && window.PortalUI.state.form) {
+        window.PortalUI.state.form.selectedCategory = vendorRecord.category || 'Logistics / Freight';
+        window.PortalUI.state.form.isEinVerified = !!vendorRecord.ein;
+        window.PortalUI.state.form.uploadedDocuments = {};
+      }
+      if (einBadge) {
+        if (vendorRecord.ein) {
+          einBadge.className = 'badge bg-success-subtle text-success border border-success-subtle py-1 px-2 mt-1 d-inline-block';
+          einBadge.innerHTML = '<i class="bi bi-check-circle-fill text-success me-1"></i> Format Valid (IRS Syntax)';
+        } else {
+          einBadge.className = 'd-none';
+          einBadge.innerHTML = '';
+        }
+      }
+      if (window.PortalUI && typeof window.PortalUI.setStep === 'function') {
+        window.PortalUI.setStep(1);
+      }
+
+      // 3. Render submission deadline banner & active countdown timer from TARGET COMPANY'S schema
+      const schema = window.LocalDB.getRequirementSchema(user.companyId || vendorRecord.companyId || null);
       this.startDeadlineCountdown(schema.submissionDeadline);
 
       // 4. Generate dynamic document upload slots based on Manager's requirement schema
