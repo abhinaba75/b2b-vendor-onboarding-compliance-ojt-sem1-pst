@@ -614,6 +614,34 @@
         syncRoleTiles(roleSelectEl.value);
       }
 
+      const signUpPwInput = document.getElementById('signUpPassword');
+      const signUpPwLabel = document.getElementById('signUpPasswordStrengthLabel');
+      const pwSegs = [
+        document.getElementById('pwSeg1'),
+        document.getElementById('pwSeg2'),
+        document.getElementById('pwSeg3')
+      ];
+      if (signUpPwInput && signUpPwLabel) {
+        signUpPwInput.addEventListener('input', () => {
+          const val = signUpPwInput.value || '';
+          pwSegs.forEach(s => { if (s) s.className = 'auth-strength-seg'; });
+          if (!val) {
+            signUpPwLabel.textContent = '';
+            return;
+          }
+          let score = 1;
+          if (val.length >= 8 && (/[A-Z]/.test(val) || /[0-9]/.test(val))) score = 2;
+          if (val.length >= 10 && /[A-Z]/.test(val) && /[0-9]/.test(val) && /[^A-Za-z0-9]/.test(val)) score = 3;
+          const cls = score === 1 ? 'weak' : (score === 2 ? 'fair' : 'strong');
+          const txt = score === 1 ? 'Weak' : (score === 2 ? 'Fair' : 'Strong');
+          for (let i = 0; i < score; i++) {
+            if (pwSegs[i]) pwSegs[i].classList.add(cls);
+          }
+          signUpPwLabel.textContent = txt;
+          signUpPwLabel.className = `small fw-semibold ${score === 1 ? 'text-danger' : (score === 2 ? 'text-warning' : 'text-success')}`;
+        });
+      }
+
       // 3. One-Click Quick Login Demo Buttons (for ease of grading and verification)
       document.querySelectorAll('[data-demo-login]').forEach(btn => {
         btn.addEventListener('click', async (e) => {
