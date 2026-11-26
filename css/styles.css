@@ -810,3 +810,317 @@ textarea:focus-visible,
     border-radius: 0.5rem;
   }
 }
+
+/* ==========================================================================
+   Authentication & Sign-Up Portal (Rich Interactive Card + Architectural Canvas)
+   ========================================================================== */
+#view-auth.auth-portal-canvas {
+  background:
+    linear-gradient(180deg, #0B192C 0%, #102542 42%, #EEF2F7 42.1%, #E2E8F0 100%);
+  color: var(--portal-slate-900);
+}
+
+.auth-brand-badge {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  background-color: #1D4ED8;
+  color: #FFFFFF;
+  font-size: 1.15rem;
+}
+
+.auth-brand-caption {
+  font-size: 0.72rem;
+  color: #CBD5E1;
+  font-weight: 500;
+}
+
+.auth-stage-pill {
+  background-color: #FFFFFF;
+  border: 1px solid #CBD5E1;
+  color: var(--portal-slate-900);
+  box-shadow: 0 2px 8px rgba(2, 12, 27, 0.16);
+}
+
+.auth-footer-text {
+  color: #475569;
+  font-weight: 500;
+}
+
+/* Rich Auth Card */
+#view-auth .portal-card.auth-card-rich {
+  background-color: #FFFFFF;
+  color: var(--portal-slate-900);
+  border: 1px solid #CBD5E1 !important;
+  border-radius: 12px;
+  box-shadow: 0 20px 44px -12px rgba(10, 37, 64, 0.24), 0 4px 12px rgba(15, 23, 42, 0.08) !important;
+}
+
+.auth-card-topband {
+  background-color: #0A2540;
+  border-bottom: 1px solid #1E3A5F;
+}
+
+.auth-topband-sub {
+  font-size: 0.78rem;
+  color: #CBD5E1;
+}
+
+.auth-security-chip {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #E2E8F0;
+  background-color: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+#view-auth .auth-pill-tabs {
+  background-color: rgba(255, 255, 255, 0.1);
+  padding: 0.25rem;
+  border-radius: 8px;
+  gap: 0.25rem;
+}
+
+#view-auth .auth-pill-tabs .nav-link {
+  color: #E2E8F0 !important;
+  background-color: transparent;
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 0.88rem;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+#view-auth .auth-pill-tabs .nav-link:hover:not(.active) {
+  background-color: rgba(255, 255, 255, 0.12);
+  color: #FFFFFF !important;
+}
+
+#view-auth .auth-pill-tabs .nav-link.active {
+  background-color: #FFFFFF !important;
+  color: var(--portal-navy) !important;
+  font-weight: 700 !important;
+  box-shadow: 0 2px 6px rgba(2, 12, 27, 0.22);
+}
+
+/* Compact Flow Bar */
+.auth-flow-bar {
+  background-color: #F1F5F9;
+  border: 1px solid #CBD5E1;
+}
+
+.auth-flow-step {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #475569;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.auth-flow-step.active {
+  color: var(--portal-navy);
+}
+
+.auth-flow-num {
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background-color: var(--portal-navy);
+  color: #FFFFFF;
+  font-size: 0.65rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Interactive Role Tiles */
+.auth-role-tile {
+  background-color: #F8FAFC;
+  border: 1.5px solid #CBD5E1;
+  border-radius: 8px;
+  color: var(--portal-slate-900);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.12s ease;
+}
+
+.auth-role-tile:hover {
+  border-color: #64748B;
+  background-color: #F1F5F9;
+  transform: translateY(-1px);
+}
+
+.auth-role-tile.active {
+  background-color: #EFF6FF;
+  border-color: var(--portal-navy);
+  box-shadow: 0 0 0 1px var(--portal-navy);
+}
+
+.auth-role-icon {
+  font-size: 1rem;
+  color: #475569;
+}
+
+.auth-role-tile.active .auth-role-icon {
+  color: var(--portal-navy);
+}
+
+.auth-role-check {
+  font-size: 0.85rem;
+  color: transparent;
+}
+
+.auth-role-tile.active .auth-role-check {
+  color: var(--portal-navy);
+}
+
+.auth-role-name {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--portal-slate-900);
+  line-height: 1.2;
+}
+
+.auth-role-hint {
+  font-size: 0.68rem;
+  color: #475569;
+  margin-top: 0.1rem;
+}
+
+/* Password Strength Segments */
+.auth-strength-seg {
+  flex: 1;
+  height: 4px;
+  border-radius: 999px;
+  background-color: #E2E8F0;
+  transition: background-color 0.2s ease;
+}
+
+.auth-strength-seg.weak {
+  background-color: #DC2626;
+}
+
+.auth-strength-seg.fair {
+  background-color: #D97706;
+}
+
+.auth-strength-seg.strong {
+  background-color: #16A34A;
+}
+
+#view-auth .form-label {
+  color: var(--portal-slate-900) !important;
+  font-weight: 600;
+  font-size: 0.82rem;
+}
+
+#view-auth .form-text,
+#view-auth .text-muted,
+#view-auth .text-secondary {
+  color: #334155 !important;
+}
+
+#view-auth .form-control,
+#view-auth .form-select {
+  background-color: #FFFFFF;
+  color: var(--portal-slate-900);
+  border: 1.5px solid #94A3B8;
+  border-radius: 6px;
+  font-size: 0.88rem;
+  min-height: 38px;
+  line-height: 1.4;
+}
+
+#view-auth .form-select {
+  padding-right: 2.25rem;
+  height: 38px;
+  overflow: hidden;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+}
+
+#view-auth .form-select::picker-icon {
+  display: none;
+}
+
+#view-auth .form-control::placeholder {
+  color: #64748B;
+  opacity: 1;
+}
+
+#view-auth .form-control:focus,
+#view-auth .form-select:focus {
+  border-color: var(--portal-navy);
+  box-shadow: 0 0 0 3px rgba(10, 37, 64, 0.16);
+  color: var(--portal-slate-900);
+}
+
+#view-auth .input-group-text {
+  background-color: #F1F5F9 !important;
+  color: var(--portal-slate-800) !important;
+  border: 1.5px solid #94A3B8;
+  border-right: 0;
+}
+
+#view-auth .input-group .form-control {
+  border-left: 1.5px solid #94A3B8;
+}
+
+#view-auth .btn-toggle-password {
+  border: 1.5px solid #94A3B8;
+  border-left: 0;
+  background-color: #F8FAFC;
+  color: #334155;
+}
+
+#view-auth .btn-toggle-password:hover {
+  background-color: #E2E8F0;
+  color: var(--portal-navy);
+}
+
+#view-auth .auth-submit-btn {
+  border-radius: 6px;
+  transition: background-color 0.15s ease, transform 0.1s ease;
+}
+
+#view-auth .auth-submit-btn:active {
+  transform: translateY(1px);
+}
+
+#view-auth .btn-success {
+  background-color: #146C43;
+  border-color: #146C43;
+  color: #FFFFFF;
+}
+
+#view-auth .btn-success:hover,
+#view-auth .btn-success:focus {
+  background-color: #115C38;
+  border-color: #115C38;
+  color: #FFFFFF;
+}
+
+#view-auth #demoPersonaSection {
+  background-color: #F1F5F9 !important;
+  border-top: 1.5px solid #CBD5E1 !important;
+  color: var(--portal-slate-900);
+}
+
+#view-auth .demo-role-btn {
+  background-color: #FFFFFF !important;
+  border: 1.5px solid #64748B !important;
+  color: var(--portal-slate-900) !important;
+  border-radius: 6px;
+}
+
+#view-auth .demo-role-btn:hover {
+  border-color: var(--portal-navy) !important;
+  background-color: #F8FAFC !important;
+}
+
+#view-auth .demo-role-btn .text-muted {
+  color: #334155 !important;
+}
