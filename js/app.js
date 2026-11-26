@@ -29,24 +29,29 @@
       // 3. Bind Auth UI (Sign In, Sign Up, Quick Logins)
       this.bindAuthCardUI();
 
-      // 3. Bind Super Admin & Admin queues
+      // 4. Bind Super Admin, Admin & Manager approval queues via event delegation
       this.bindApprovalQueueActions();
 
-      // 4. Bind Manager Requirement Builder
+      // 5. Bind Manager Requirement Builder
       this.bindManagerRequirementBuilder();
 
-      // 5. Bind Quota-Safe PDF metadata extraction & Progress calculation
+      // 6. Bind Quota-Safe PDF metadata extraction & Progress calculation
       this.bindQuotaSafeUploadsAndProgress();
 
-      // 6. Bind LocalDB JSON State Import & Export
+      // 7. Bind LocalDB JSON State Import & Export
       this.bindLocalDBStateExportImport();
 
-      // 7. Subscribe to Auth changes and route view
+      // 8. Bind Junior User Management, Audit Logs & Editable System Settings
+      this.bindJuniorUserManagement();
+      this.bindAuditLogControls();
+      this.bindSystemSettingsModal();
+
+      // 9. Subscribe to Auth changes and route view
       window.PortalAuth.onAuthStateChanged(user => {
         this.routeBasedOnAuth(user);
       });
 
-      // 8. Bind global teammate custom events
+      // 10. Bind global teammate custom events
       this.bindTeammateEventBridge();
 
       // 11. Bind logout buttons via event delegation (handles dynamically rendered buttons)
@@ -638,7 +643,7 @@
     },
 
     /* =========================================================================
-       4. SUPER ADMIN DASHBOARD & ADMIN QUEUE
+       4. SUPER ADMIN DASHBOARD & JUNIOR HIERARCHY / AUDIT LEDGER
        ========================================================================= */
 
     renderSuperAdminDashboard() {
@@ -658,7 +663,44 @@
 
       // Render Admin Approval Queue Table
       const tableBody = document.getElementById('superAdminQueueTableBody');
-      if (!tableBody) return;
+      if (tableBody) {
+        if (pendingAdmins.length === 0) {
+          tableBody.innerHTML = `
+            <tr>
+              <td colspan="5" class="text-center py-4 text-muted small">
+                <i class="bi bi-check2-circle text-success fs-4 d-block mb-1"></i>
+                No pending Admin approval requests. All administrative accounts are in good standing.
+              </td>
+            </tr>
+          `;
+        } else {
+          let html = '';
+          pendingAdmins.forEach(u => {
+            html += `
+              <tr>
+                <td>
+                  <div class="fw-bold text-dark">${u.name || 'Admin Candidate'}</div>
+                  <div class="text-muted small">${u.email}</div>
+                </td>
+                <td><span class="badge bg-light text-dark border">${u.company || 'Operations'}</span></td>
+                <td><span class="text-muted small">${new Date(u.createdAt).toLocaleDateString()}</span></td>
+                <td><span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Awaiting Root Approval</span></td>
+                <td class="text-end">
+                  <div class="btn-group btn-group-sm">
+                    <button type="button" class="btn btn-outline-success btn-action-approve-user" data-uid="${u.uid}">
+                      <i class="bi bi-check-lg me-1"></i> Approve
+                    </button>
+                    <button type="button" class="btn btn-outline-danger btn-action-reject-user" data-uid="${u.uid}">
+                      <i class="bi bi-x-lg me-1"></i> Reject
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            `;
+          });
+          tableBody.innerHTML = html;
+        }
+      }
 
       // Render Approved Enterprise Companies Registry
       const compTbody = document.getElementById('superAdminCompaniesTableBody');
@@ -700,13 +742,22 @@
     },
 
     /* =========================================================================
-       5. OPERATIONS ADMIN DASHBOARD (Approves Managers & Vendors)
+       5. OPERATIONS ADMIN DASHBOARD (Strictly Scoped to Admin's Approved Company)
        ========================================================================= */
 
     renderAdminDashboard() {
+      const curUser = window.PortalAuth.getCurrentUser();
+      const companyId = curUser ? curUser.companyId : null;
+      const companyBadge = document.getElementById('adminCompanyBadge');
+      if (companyBadge) {
+        companyBadge.textContent = curUser && (curUser.company || curUser.targetCompanyName)
+          ? `Company: ${curUser.company || curUser.targetCompanyName}`
+          : 'Unassigned Company';
+      }
+
       const allUsers = window.LocalDB.getUsers();
-      const pendingManagers = allUsers.filter(u => u.role === 'manager' && u.status === 'PENDING_APPROVAL');
-      const pendingVendors = allUsers.filter(u => u.role === 'vendor' && u.status === 'PENDING_APPROVAL');
+      const pendingManagers = allUsers.filter(u => u.role === 'manager' && u.status === 'PENDING_APPROVAL' && (!companyId || u.companyId === companyId));
+      const pendingVendors = allUsers.filter(u => u.role === 'vendor' && u.status === 'PENDING_APPROVAL' && (!companyId || u.companyId === companyId));
 
       const kpiMgrEl = document.getElementById('adminKpiPendingManagers');
       const kpiVenEl = document.getElementById('adminKpiPendingVendors');
@@ -717,7 +768,7 @@
       const mgrTableBody = document.getElementById('adminManagerQueueTableBody');
       if (mgrTableBody) {
         if (pendingManagers.length === 0) {
-          mgrTableBody.innerHTML = `<tr><td colspan="5" class="text-center py-3 text-muted small">No pending manager applications.</td></tr>`;
+          mgrTableBody.innerHTML = `<tr><td colspan="5" class="text-center py-3 text-muted small">No pending manager applications for your company.</td></tr>`;
         } else {
           let html = '';
           pendingManagers.forEach(u => {
@@ -742,7 +793,7 @@
       const venTableBody = document.getElementById('adminVendorQueueTableBody');
       if (venTableBody) {
         if (pendingVendors.length === 0) {
-          venTableBody.innerHTML = `<tr><td colspan="5" class="text-center py-3 text-muted small">No pending vendor applications.</td></tr>`;
+          venTableBody.innerHTML = `<tr><td colspan="5" class="text-center py-3 text-muted small">No pending vendor applications for your company.</td></tr>`;
         } else {
           let html = '';
           pendingVendors.forEach(u => {
@@ -845,15 +896,26 @@
        ========================================================================= */
 
     renderManagerWorkspace() {
-      // 1. Refresh vendor records in UI table from LocalDB
-      const allVendors = window.LocalDB.getVendors();
-      if (window.PortalUI && typeof window.PortalUI.renderVendorTable === 'function') {
-        window.PortalUI.renderVendorTable(allVendors);
+      const curUser = window.PortalAuth.getCurrentUser();
+      const companyId = curUser ? (curUser.companyId || '__unassigned__') : '__unassigned__';
+      const mgrCompBadge = document.getElementById('managerCompanyBadge');
+      if (mgrCompBadge) {
+        mgrCompBadge.textContent = curUser && (curUser.targetCompanyName || curUser.company)
+          ? `Company: ${curUser.targetCompanyName || curUser.company}`
+          : '';
       }
 
-      // 2. Render Manager's Pending Vendor Approval Queue (Stage 2)
+      // 1. Refresh ONLY this company's vendor records in UI table, KPIs & charts
+      const companyVendors = window.LocalDB.getVendorsForCompany(companyId);
+      if (window.PortalUI && typeof window.PortalUI.refreshUIWithVendors === 'function') {
+        window.PortalUI.refreshUIWithVendors(companyVendors);
+      } else if (window.PortalUI && typeof window.PortalUI.renderVendorTable === 'function') {
+        window.PortalUI.renderVendorTable(companyVendors);
+      }
+
+      // 2. Render Manager's Pending Vendor Approval Queue (Stage 2 - Scoped to companyId)
       const allUsers = window.LocalDB.getUsers();
-      const pendingVendors = allUsers.filter(u => u.role === 'vendor' && u.status === 'PENDING_APPROVAL');
+      const pendingVendors = allUsers.filter(u => u.role === 'vendor' && u.status === 'PENDING_APPROVAL' && u.companyId === companyId);
       const queueContainer = document.getElementById('managerPendingVendorsTableBody');
       const badgeCount = document.getElementById('managerPendingVendorCountBadge');
 
@@ -864,7 +926,7 @@
           queueContainer.innerHTML = `
             <tr>
               <td colspan="5" class="text-center py-3 text-muted small">
-                <i class="bi bi-check2-circle text-success me-1"></i> No vendor registrations pending manager approval.
+                <i class="bi bi-check2-circle text-success me-1"></i> No vendor registrations pending manager approval for your company.
               </td>
             </tr>
           `;
@@ -892,15 +954,511 @@
         }
       }
 
-      // 3. Populate Manager Requirement Builder Form with current schema
+      // 3. Populate Manager's Managed Vendor Accounts Directory (Scoped to companyId)
+      const mgrVendorSearch = (document.getElementById('mgrVendorUsersSearch')?.value || '').trim().toLowerCase();
+      this.renderJuniorUsersTable('managerVendorsUsersTableBody', 'manager', mgrVendorSearch, 'vendor', companyId);
+
+      // 4. Populate Manager Requirement Builder Form with company's schema
       this.populateManagerRequirementForm();
 
-      this.bindApprovalQueueActions();
-
-      // 4. Trigger Automated Expiration Toast Alert Engine (Week 3 Deliverable)
+      // 5. Trigger Automated Expiration Toast Alert Engine (Week 3 Deliverable)
       if (window.PortalUI && typeof window.PortalUI.runAutomatedExpirationAlertScanner === 'function') {
         setTimeout(() => window.PortalUI.runAutomatedExpirationAlertScanner(), 1000);
       }
+    },
+
+    /* =========================================================================
+       6B. JUNIOR ROLE MANAGEMENT (EDIT / REASSIGN / REMOVE / PROVISION) & AUDIT
+       ========================================================================= */
+
+    renderJuniorUsersTable(tbodyId, actorRole, searchQuery = '', roleFilter = 'all', scopeCompanyId = null) {
+      const tbody = document.getElementById(tbodyId);
+      if (!tbody) return;
+
+      const allowedRoles = window.PortalAuth.getManagedJuniorRoles(actorRole);
+      let users = (window.LocalDB.getUsers() || []).filter(u => allowedRoles.includes(u.role));
+
+      if (scopeCompanyId) {
+        users = users.filter(u => u.companyId === scopeCompanyId);
+      }
+      if (roleFilter && roleFilter !== 'all') {
+        users = users.filter(u => u.role === roleFilter);
+      }
+      if (searchQuery) {
+        users = users.filter(u =>
+          (u.name && u.name.toLowerCase().includes(searchQuery)) ||
+          (u.email && u.email.toLowerCase().includes(searchQuery)) ||
+          (u.company && u.company.toLowerCase().includes(searchQuery)) ||
+          (u.targetCompanyName && u.targetCompanyName.toLowerCase().includes(searchQuery))
+        );
+      }
+
+      if (users.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="6" class="text-center py-4 text-muted small">
+              No matching junior accounts found.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      const roleBadgeMap = {
+        admin: '<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Operations Admin</span>',
+        manager: '<span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">Procurement Manager</span>',
+        vendor: '<span class="badge bg-primary-subtle text-primary border border-primary-subtle">External Vendor</span>'
+      };
+
+      const statusBadgeMap = {
+        APPROVED: '<span class="badge bg-success-subtle text-success border border-success-subtle">Approved</span>',
+        PENDING_APPROVAL: '<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Pending</span>',
+        SUSPENDED: '<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Suspended</span>',
+        REJECTED: '<span class="badge bg-danger-subtle text-danger border border-danger-subtle">Rejected</span>'
+      };
+
+      tbody.innerHTML = users.map(u => {
+        const supervisor = u.assignedApproverEmail || u.assignedApprover || 'Unassigned';
+        const tenantInfo = (u.role === 'vendor' && u.targetCompanyName)
+          ? `<div class="text-primary" style="font-size:0.74rem;"><i class="bi bi-building me-1"></i>Under: ${u.targetCompanyName}</div>`
+          : '';
+        return `
+          <tr>
+            <td>
+              <div class="fw-semibold text-dark">${u.name || 'Unnamed User'}</div>
+              <div class="text-muted small">${u.email}</div>
+            </td>
+            <td>${roleBadgeMap[u.role] || u.role}</td>
+            <td>
+              <div class="small text-dark">${u.company || 'N/A'}</div>
+              ${tenantInfo}
+              ${u.category ? `<div class="text-muted" style="font-size:0.74rem;">${u.category}</div>` : ''}
+            </td>
+            <td><span class="small text-muted">${supervisor}</span></td>
+            <td>${statusBadgeMap[u.status] || u.status}</td>
+            <td class="text-end">
+              <div class="btn-group btn-group-sm">
+                <button type="button" class="btn btn-outline-primary btn-edit-junior-user" data-uid="${u.uid}" title="Edit user details & status">
+                  <i class="bi bi-pencil-square me-1"></i> Edit
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-reassign-junior-user" data-uid="${u.uid}" title="Reassign reporting supervisor">
+                  <i class="bi bi-diagram-3 me-1"></i> Reassign
+                </button>
+                <button type="button" class="btn btn-outline-danger btn-delete-junior-user" data-uid="${u.uid}" title="Remove account">
+                  <i class="bi bi-trash"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    },
+
+    bindJuniorUserManagement() {
+      const targetCompanyGroup = document.getElementById('manageUserTargetCompanyGroup');
+      const targetCompanySelect = document.getElementById('manageUserTargetCompany');
+      const roleSelect = document.getElementById('manageUserRole');
+
+      const syncTargetCompanyAndSupervisors = (targetRole, selectedCompanyId = '', selectedSupervisorEmail = '') => {
+        const curUser = window.PortalAuth.getCurrentUser();
+        const isSuperAdmin = curUser && curUser.role === 'superadmin';
+        const showCompanyPicker = isSuperAdmin && targetRole !== 'admin';
+
+        if (targetCompanyGroup) targetCompanyGroup.classList.toggle('d-none', !showCompanyPicker);
+        if (targetCompanySelect) {
+          targetCompanySelect.required = showCompanyPicker;
+          if (showCompanyPicker) {
+            const approvedComps = window.LocalDB.getApprovedCompanies() || [];
+            targetCompanySelect.innerHTML = approvedComps.length
+              ? approvedComps.map(c => `<option value="${c.id}" ${c.id === selectedCompanyId ? 'selected' : ''}>${c.name}</option>`).join('')
+              : '<option value="">No Approved Companies</option>';
+          }
+        }
+
+        const effectiveCompId = targetRole === 'admin'
+          ? null
+          : (isSuperAdmin ? (targetCompanySelect ? targetCompanySelect.value : selectedCompanyId) : (curUser ? curUser.companyId : null));
+
+        const supSelect = document.getElementById('manageUserSupervisor');
+        if (supSelect) {
+          const eligible = window.PortalAuth.getEligibleSupervisors(targetRole, effectiveCompId);
+          supSelect.innerHTML = eligible.map(sup => {
+            const isMatch = selectedSupervisorEmail && sup.email.toLowerCase() === selectedSupervisorEmail.toLowerCase();
+            return `<option value="${sup.email}" ${isMatch ? 'selected' : ''}>${sup.name} (${sup.email} • ${sup.role.toUpperCase()})</option>`;
+          }).join('');
+        }
+      };
+
+      if (roleSelect) {
+        roleSelect.addEventListener('change', () => {
+          syncTargetCompanyAndSupervisors(roleSelect.value);
+        });
+      }
+      if (targetCompanySelect) {
+        targetCompanySelect.addEventListener('change', () => {
+          syncTargetCompanyAndSupervisors(roleSelect ? roleSelect.value : 'vendor', targetCompanySelect.value);
+        });
+      }
+
+      // Open Modal Helper
+      const openModal = (mode, uid = null, focusFieldId = null) => {
+        const curUser = window.PortalAuth.getCurrentUser();
+        if (!curUser) return;
+        const allowedRoles = window.PortalAuth.getManagedJuniorRoles(curUser.role);
+        if (!allowedRoles.length) return;
+
+        const modalEl = document.getElementById('manageUserModal');
+        const titleEl = document.getElementById('manageUserModalLabel');
+        const uidInput = document.getElementById('manageUserUid');
+        const nameInput = document.getElementById('manageUserName');
+        const emailInput = document.getElementById('manageUserEmail');
+        const companyInput = document.getElementById('manageUserCompany');
+        const categoryInput = document.getElementById('manageUserCategory');
+        const statusSelect = document.getElementById('manageUserStatus');
+        const pwdGroup = document.getElementById('manageUserPasswordGroup');
+        const pwdInput = document.getElementById('manageUserPassword');
+        const form = document.getElementById('manageUserForm');
+
+        if (form) form.classList.remove('was-validated');
+
+        const roleLabelMap = {
+          admin: 'Operations Admin',
+          manager: 'Procurement Manager',
+          vendor: 'External Vendor'
+        };
+
+        if (roleSelect) {
+          roleSelect.innerHTML = allowedRoles.map(r => `<option value="${r}">${roleLabelMap[r] || r}</option>`).join('');
+        }
+
+        if (mode === 'create') {
+          if (titleEl) titleEl.innerHTML = '<i class="bi bi-person-plus-fill me-2 text-primary"></i> Provision Junior User Account';
+          if (uidInput) uidInput.value = '';
+          if (nameInput) nameInput.value = '';
+          if (emailInput) {
+            emailInput.value = '';
+            emailInput.readOnly = false;
+          }
+          if (companyInput) {
+            companyInput.value = (curUser.role !== 'superadmin' && allowedRoles[0] === 'manager')
+              ? (curUser.company || '')
+              : '';
+          }
+          if (statusSelect) statusSelect.value = 'APPROVED';
+          if (roleSelect) roleSelect.value = allowedRoles[allowedRoles.length - 1];
+          if (pwdGroup) pwdGroup.classList.remove('d-none');
+          if (pwdInput) {
+            pwdInput.value = '';
+            pwdInput.required = true;
+          }
+          syncTargetCompanyAndSupervisors(roleSelect ? roleSelect.value : 'vendor', curUser.companyId || '', curUser.email);
+        } else {
+          const target = window.LocalDB.getUserById(uid);
+          if (!target) return;
+          if (titleEl) {
+            titleEl.innerHTML = mode === 'reassign'
+              ? `<i class="bi bi-diagram-3 me-2 text-primary"></i> Reassign Supervisor: ${target.name}`
+              : `<i class="bi bi-person-gear me-2 text-primary"></i> Edit Account: ${target.name}`;
+          }
+          if (uidInput) uidInput.value = target.uid;
+          if (nameInput) nameInput.value = target.name || '';
+          if (emailInput) {
+            emailInput.value = target.email || '';
+            emailInput.readOnly = true;
+          }
+          if (companyInput) companyInput.value = target.company || '';
+          if (categoryInput && target.category) categoryInput.value = target.category;
+          if (roleSelect) roleSelect.value = target.role;
+          if (statusSelect) statusSelect.value = target.status || 'APPROVED';
+          if (pwdGroup) pwdGroup.classList.add('d-none');
+          if (pwdInput) pwdInput.required = false;
+
+          syncTargetCompanyAndSupervisors(target.role, target.companyId || '', target.assignedApproverEmail || target.assignedApprover || '');
+        }
+
+        if (modalEl && typeof bootstrap !== 'undefined') {
+          bootstrap.Modal.getOrCreateInstance(modalEl).show();
+          if (focusFieldId) {
+            setTimeout(() => {
+              const targetEl = document.getElementById(focusFieldId);
+              if (targetEl) targetEl.focus();
+            }, 220);
+          }
+        }
+      };
+
+      // Provision buttons per role
+      ['btnSaAddUser', 'btnAdmAddUser', 'btnMgrAddUser'].forEach(btnId => {
+        const btn = document.getElementById(btnId);
+        if (btn) {
+          btn.addEventListener('click', () => openModal('create', null, 'manageUserName'));
+        }
+      });
+
+      // Delegated row actions: Edit, Reassign, Delete
+      document.addEventListener('click', (e) => {
+        const editBtn = e.target.closest('.btn-edit-junior-user');
+        if (editBtn) {
+          openModal('edit', editBtn.getAttribute('data-uid'), 'manageUserName');
+          return;
+        }
+
+        const reassignBtn = e.target.closest('.btn-reassign-junior-user');
+        if (reassignBtn) {
+          openModal('reassign', reassignBtn.getAttribute('data-uid'), 'manageUserSupervisor');
+          return;
+        }
+
+        const delBtn = e.target.closest('.btn-delete-junior-user');
+        if (delBtn) {
+          const uid = delBtn.getAttribute('data-uid');
+          const target = window.LocalDB.getUserById(uid);
+          if (!target) return;
+
+          this.openConfirmModal({
+            title: 'Remove Junior Account',
+            message: `Permanently remove "${target.name}" (${target.email}) [${target.role.toUpperCase()}] from the platform? Any linked vendor compliance dossier or admin company will be updated.`,
+            confirmLabel: 'Remove Account',
+            confirmBtnClass: 'btn-danger',
+            onConfirm: () => {
+              try {
+                window.PortalAuth.deleteManagedUser(uid);
+                window.PortalUI.showToast(`Removed account "${target.email}".`, 'info', 'Account Removed');
+                this.refreshActiveRoleViews();
+              } catch (err) {
+                window.PortalUI.showErrorToast(err.message, 'Removal Failed');
+              }
+            }
+          });
+        }
+      });
+
+      // Form Submit: Create or Update/Reassign
+      const manageForm = document.getElementById('manageUserForm');
+      if (manageForm) {
+        manageForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          if (!manageForm.checkValidity()) {
+            manageForm.classList.add('was-validated');
+            return;
+          }
+
+          const uid = document.getElementById('manageUserUid')?.value.trim();
+          const payload = {
+            name: document.getElementById('manageUserName')?.value.trim(),
+            email: document.getElementById('manageUserEmail')?.value.trim(),
+            company: document.getElementById('manageUserCompany')?.value.trim(),
+            targetCompanyId: targetCompanySelect ? targetCompanySelect.value : '',
+            category: document.getElementById('manageUserCategory')?.value,
+            role: document.getElementById('manageUserRole')?.value,
+            status: document.getElementById('manageUserStatus')?.value,
+            assignedApproverEmail: document.getElementById('manageUserSupervisor')?.value,
+            password: document.getElementById('manageUserPassword')?.value
+          };
+
+          try {
+            if (uid) {
+              window.PortalAuth.updateManagedUser(uid, payload);
+              window.PortalUI.showSuccessToast(`Updated user "${payload.email}" (${payload.role.toUpperCase()}).`, 'User Saved');
+            } else {
+              await window.PortalAuth.createManagedUser(payload);
+              window.PortalUI.showSuccessToast(`Provisioned ${payload.role.toUpperCase()} account "${payload.email}".`, 'User Provisioned');
+            }
+            const modalEl = document.getElementById('manageUserModal');
+            if (modalEl && typeof bootstrap !== 'undefined') {
+              bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+            }
+            this.refreshActiveRoleViews();
+          } catch (err) {
+            window.PortalUI.showErrorToast(err.message, 'User Save Failed');
+          }
+        });
+      }
+
+      // Live search & filter inputs
+      ['saUsersSearch', 'saUsersRoleFilter'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener(id.includes('Filter') ? 'change' : 'input', () => this.renderSuperAdminDashboard());
+      });
+      ['admUsersSearch', 'admUsersRoleFilter'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener(id.includes('Filter') ? 'change' : 'input', () => this.renderAdminDashboard());
+      });
+      const mgrSearch = document.getElementById('mgrVendorUsersSearch');
+      if (mgrSearch) {
+        mgrSearch.addEventListener('input', () => {
+          const curUser = window.PortalAuth.getCurrentUser();
+          this.renderJuniorUsersTable('managerVendorsUsersTableBody', 'manager', mgrSearch.value.trim().toLowerCase(), 'vendor', curUser ? curUser.companyId : '__unassigned__');
+        });
+      }
+    },
+
+    renderAuditLogsTable(tbodyId, roleScope = null, searchQuery = '', scopeCompanyId = null) {
+      const tbody = document.getElementById(tbodyId);
+      if (!tbody) return;
+
+      let logs = window.LocalDB.getAuditLogs() || [];
+      if (scopeCompanyId) {
+        logs = logs.filter(l => l.companyId === scopeCompanyId);
+      }
+      if (Array.isArray(roleScope)) {
+        logs = logs.filter(l => roleScope.includes(l.role));
+      }
+      if (searchQuery) {
+        logs = logs.filter(l =>
+          (l.actor && l.actor.toLowerCase().includes(searchQuery)) ||
+          (l.action && l.action.toLowerCase().includes(searchQuery)) ||
+          (l.targetId && l.targetId.toLowerCase().includes(searchQuery))
+        );
+      }
+
+      if (!logs.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-muted small">No audit entries match the current filter.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = logs.slice(0, 100).map(l => `
+        <tr>
+          <td class="small text-muted text-nowrap">${new Date(l.timestamp).toLocaleString()}</td>
+          <td class="small fw-semibold text-dark">${l.actor || 'System'}</td>
+          <td><span class="badge bg-light text-dark border">${(l.role || 'system').toUpperCase()}</span></td>
+          <td class="small text-dark">${l.action}</td>
+          <td><code class="small">${l.targetId || 'N/A'}</code></td>
+        </tr>
+      `).join('');
+    },
+
+    bindAuditLogControls() {
+      const exportLogsCSV = (logs, filenamePrefix) => {
+        const headers = ['Timestamp', 'Actor', 'Role', 'Action', 'Target ID'];
+        const rows = logs.map(l => [
+          `"${l.timestamp || ''}"`,
+          `"${(l.actor || '').replace(/"/g, '""')}"`,
+          `"${l.role || ''}"`,
+          `"${(l.action || '').replace(/"/g, '""')}"`,
+          `"${l.targetId || ''}"`
+        ].join(','));
+        const csv = [headers.join(','), ...rows].join('\r\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${filenamePrefix}_${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        window.PortalUI.showSuccessToast(`Exported ${logs.length} audit events to CSV.`, 'Audit Export Ready');
+      };
+
+      const saAuditSearch = document.getElementById('saAuditSearch');
+      if (saAuditSearch) {
+        saAuditSearch.addEventListener('input', () => {
+          this.renderAuditLogsTable('superAdminAuditTableBody', null, saAuditSearch.value.trim().toLowerCase(), null);
+        });
+      }
+      const btnSaExportAudit = document.getElementById('btnSaExportAudit');
+      if (btnSaExportAudit) {
+        btnSaExportAudit.addEventListener('click', () => exportLogsCSV(window.LocalDB.getAuditLogs(), 'System_Audit_Logs'));
+      }
+
+      const admAuditSearch = document.getElementById('admAuditSearch');
+      if (admAuditSearch) {
+        admAuditSearch.addEventListener('input', () => {
+          const cur = window.PortalAuth.getCurrentUser();
+          this.renderAuditLogsTable('adminAuditTableBody', ['admin', 'manager', 'vendor'], admAuditSearch.value.trim().toLowerCase(), cur ? cur.companyId : '__unassigned__');
+        });
+      }
+      const btnAdmExportAudit = document.getElementById('btnAdmExportAudit');
+      if (btnAdmExportAudit) {
+        btnAdmExportAudit.addEventListener('click', () => {
+          const cur = window.PortalAuth.getCurrentUser();
+          const cid = cur ? cur.companyId : '__unassigned__';
+          const opsLogs = (window.LocalDB.getAuditLogs() || []).filter(l => ['admin', 'manager', 'vendor'].includes(l.role) && l.companyId === cid);
+          exportLogsCSV(opsLogs, 'Company_Audit_Logs');
+        });
+      }
+    },
+
+    bindSystemSettingsModal() {
+      const settingsModal = document.getElementById('systemSettingsModal');
+      const settingsForm = document.getElementById('systemSettingsForm');
+      if (!settingsModal || !settingsForm) return;
+
+      const hydrateSettingsForm = () => {
+        const s = window.LocalDB.getSystemSettings();
+        const companyEl = document.getElementById('settingCompanyName');
+        const expiryEl = document.getElementById('settingExpiryDays');
+        const maxSizeEl = document.getElementById('settingMaxFileSize');
+        const delayEl = document.getElementById('settingToastDelay');
+        const cascadeEl = document.getElementById('settingExpiredCascade');
+        const enableToastEl = document.getElementById('settingEnableExpiryToasts');
+
+        if (companyEl) companyEl.value = s.companyName || 'TrustVendor Global Inc.';
+        if (expiryEl) expiryEl.value = String(s.expiryWarningDays || 30);
+        if (maxSizeEl) maxSizeEl.value = String(s.maxFileSizeMB || 5);
+        if (delayEl) delayEl.value = String(s.toastDelayMs || 4500);
+        if (cascadeEl) cascadeEl.checked = s.enforceExpiredCascade !== false;
+        if (enableToastEl) enableToastEl.checked = s.enableExpiryToasts !== false;
+      };
+
+      settingsModal.addEventListener('show.bs.modal', hydrateSettingsForm);
+
+      settingsForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const updates = {
+          companyName: (document.getElementById('settingCompanyName')?.value || '').trim() || 'TrustVendor Global Inc.',
+          expiryWarningDays: parseInt(document.getElementById('settingExpiryDays')?.value || '30', 10),
+          maxFileSizeMB: parseInt(document.getElementById('settingMaxFileSize')?.value || '5', 10),
+          toastDelayMs: parseInt(document.getElementById('settingToastDelay')?.value || '4500', 10),
+          enforceExpiredCascade: !!document.getElementById('settingExpiredCascade')?.checked,
+          enableExpiryToasts: !!document.getElementById('settingEnableExpiryToasts')?.checked
+        };
+
+        window.LocalDB.updateSystemSettings(updates);
+        const curUser = window.PortalAuth.getCurrentUser();
+        window.LocalDB.addAuditLog(
+          curUser ? curUser.email : 'Administrator',
+          curUser ? curUser.role : 'admin',
+          'Updated Editable System Governance Settings',
+          'SYSTEM_SETTINGS',
+          updates
+        );
+
+        // Apply updated settings immediately to UI tables, KPIs & charts (scoped by company)
+        window.dispatchEvent(new CustomEvent('localdb:state-imported'));
+        this.refreshActiveRoleViews();
+
+        window.PortalUI.showSuccessToast('System governance settings saved and applied.', 'Settings Updated');
+        if (typeof bootstrap !== 'undefined') {
+          bootstrap.Modal.getOrCreateInstance(settingsModal).hide();
+        }
+      });
+    },
+
+    openConfirmModal({ title = 'Confirm Action', message = 'Are you sure?', confirmLabel = 'Confirm', confirmBtnClass = 'btn-danger', onConfirm }) {
+      const modalEl = document.getElementById('confirmActionModal');
+      if (!modalEl || typeof bootstrap === 'undefined') {
+        if (typeof onConfirm === 'function') onConfirm();
+        return;
+      }
+
+      const titleEl = document.getElementById('confirmActionModalLabel');
+      const bodyEl = document.getElementById('confirmActionModalBody');
+      const proceedBtn = document.getElementById('btnConfirmActionProceed');
+
+      if (titleEl) titleEl.textContent = title;
+      if (bodyEl) bodyEl.textContent = message;
+      if (proceedBtn) {
+        proceedBtn.textContent = confirmLabel;
+        proceedBtn.className = `btn btn-sm ${confirmBtnClass}`;
+        proceedBtn.onclick = () => {
+          bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+          if (typeof onConfirm === 'function') onConfirm();
+        };
+      }
+
+      bootstrap.Modal.getOrCreateInstance(modalEl).show();
     },
 
     bindManagerRequirementBuilder() {
