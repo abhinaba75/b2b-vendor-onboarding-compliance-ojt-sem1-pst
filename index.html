@@ -33,87 +33,104 @@
       <!-- =====================================================================
            VIEW PANEL 1: #view-auth (Role Selection / Interactive Login View)
            ===================================================================== -->
-      <section id="view-auth" class="portal-view-container min-vh-100 d-flex flex-column justify-content-center py-5 position-relative" aria-label="Authentication Portal">
-        
-        <!-- Environment Stage Toggle Switcher (Top-Right of Login Screen) -->
-        <div class="position-absolute top-0 end-0 p-3 p-md-4 d-flex align-items-center gap-2" style="z-index: 1050;">
-          <div class="bg-white border rounded-pill shadow-sm px-3 py-1 d-flex align-items-center gap-2">
-            <span class="badge rounded-pill bg-success-subtle text-success border border-success-subtle small fw-bold" id="modeIndicatorBadge">
-              <i class="bi bi-shield-check me-1"></i> Production Mode
-            </span>
-            <div class="form-check form-switch m-0 d-flex align-items-center p-0">
-              <input class="form-check-input m-0" type="checkbox" role="switch" id="toggleDemoMode" style="cursor: pointer; width: 2.3em; height: 1.2em; float: none;" aria-label="Switch between Production and Demo stage">
-            </div>
-            <label class="form-check-label small fw-semibold text-secondary mb-0" for="toggleDemoMode" style="cursor: pointer; user-select: none;">
-              <i class="bi bi-flask text-primary me-1"></i> Demo Stage
-            </label>
-          </div>
-        </div>
+      <section id="view-auth" class="portal-view-container auth-portal-canvas min-vh-100 d-flex flex-column justify-content-between py-4 px-3" aria-label="Authentication Portal">
 
-        <div class="container" style="max-width: 480px;">
-          
-          <!-- Auth Branding Header -->
-          <div class="text-center mb-4">
-            <div class="d-inline-flex align-items-center gap-2 mb-2">
-              <i class="bi bi-shield-check text-primary fs-2"></i>
-              <span class="fw-bold fs-3 text-dark tracking-tight">TrustVendor</span>
+        <!-- Top Bar: Brand + Stage Switcher -->
+        <header class="container-fluid px-lg-4">
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div class="d-inline-flex align-items-center gap-2">
+              <span class="auth-brand-badge d-inline-flex align-items-center justify-content-center">
+                <i class="bi bi-shield-check"></i>
+              </span>
+              <div>
+                <span class="fw-bold fs-5 text-white tracking-tight d-block lh-1">TrustVendor</span>
+                <span class="auth-brand-caption">B2B Vendor Onboarding &amp; Compliance</span>
+              </div>
             </div>
-            <h1 class="h5 fw-bold text-dark mb-1">Sign in to your account</h1>
-            <p class="text-muted small mb-0">Enterprise vendor management and regulatory compliance</p>
-          </div>
 
-          <!-- Enterprise Authentication Card -->
-          <div class="portal-card shadow-sm border bg-white rounded-3">
-            
-            <div class="portal-card-header bg-white pb-0 border-bottom-0 pt-3 px-4">
-              <ul class="nav nav-tabs card-header-tabs" id="authTabs" role="tablist">
-                <li class="nav-item flex-fill text-center" role="presentation">
-                  <button class="nav-link active fw-semibold text-dark w-100 py-2" id="authTabSignInBtn" data-bs-toggle="tab" data-bs-target="#authTabSignIn" type="button" role="tab" aria-controls="authTabSignIn" aria-selected="true">
-                    <i class="bi bi-box-arrow-in-right me-1 text-primary"></i> Sign In
+            <div class="auth-stage-pill rounded-pill px-3 py-1 d-flex align-items-center gap-2">
+              <span class="badge rounded-pill bg-success-subtle text-success border border-success-subtle small fw-bold" id="modeIndicatorBadge">
+                <i class="bi bi-shield-check me-1"></i> Production Mode
+              </span>
+              <div class="form-check form-switch m-0 d-flex align-items-center p-0">
+                <input class="form-check-input m-0" type="checkbox" role="switch" id="toggleDemoMode" style="cursor: pointer; width: 2.3em; height: 1.2em; float: none;" aria-label="Switch between Production and Demo stage">
+              </div>
+              <label class="form-check-label small fw-semibold mb-0" for="toggleDemoMode" style="cursor: pointer; user-select: none;">
+                <i class="bi bi-flask text-primary me-1"></i> Demo Stage
+              </label>
+            </div>
+          </div>
+        </header>
+
+        <!-- Centered Rich Auth & Registration Card -->
+        <main class="container my-auto py-4" style="max-width: 560px;">
+          <div class="portal-card auth-card-rich bg-white overflow-hidden">
+
+            <!-- Card Top Navy Accent Bar & Segmented Mode Switcher -->
+            <div class="auth-card-topband px-4 pt-3 pb-3">
+              <div class="d-flex align-items-center justify-content-between mb-3">
+                <div>
+                  <h1 class="h5 fw-bold text-white mb-0">Portal Access</h1>
+                  <p class="auth-topband-sub mb-0">Sign in or register your organization role</p>
+                </div>
+                <span class="auth-security-chip">
+                  <i class="bi bi-lock-fill me-1"></i> RBAC &amp; Audit Ready
+                </span>
+              </div>
+
+              <ul class="nav nav-pills auth-pill-tabs" id="authTabs" role="tablist">
+                <li class="nav-item flex-fill" role="presentation">
+                  <button class="nav-link active w-100 py-2 d-flex align-items-center justify-content-center gap-2" id="authTabSignInBtn" data-bs-toggle="tab" data-bs-target="#authTabSignIn" type="button" role="tab" aria-controls="authTabSignIn" aria-selected="true">
+                    <i class="bi bi-box-arrow-in-right"></i>
+                    <span>Sign In</span>
                   </button>
                 </li>
-                <li class="nav-item flex-fill text-center" role="presentation">
-                  <button class="nav-link fw-semibold text-dark w-100 py-2" id="authTabSignUpBtn" data-bs-toggle="tab" data-bs-target="#authTabSignUp" type="button" role="tab" aria-controls="authTabSignUp" aria-selected="false">
-                    <i class="bi bi-person-plus-fill me-1 text-success"></i> Create Account
+                <li class="nav-item flex-fill" role="presentation">
+                  <button class="nav-link w-100 py-2 d-flex align-items-center justify-content-center gap-2" id="authTabSignUpBtn" data-bs-toggle="tab" data-bs-target="#authTabSignUp" type="button" role="tab" aria-controls="authTabSignUp" aria-selected="false">
+                    <i class="bi bi-person-plus-fill"></i>
+                    <span>Create Account</span>
                   </button>
                 </li>
               </ul>
             </div>
 
-            <div class="portal-card-body p-4 pt-3">
+            <div class="portal-card-body p-4">
               <div class="tab-content" id="authTabsContent">
-                
+
                 <!-- TAB 1: SIGN IN -->
                 <div class="tab-pane fade show active" id="authTabSignIn" role="tabpanel" aria-labelledby="authTabSignInBtn">
                   <form id="authSignInForm" novalidate>
                     <div class="mb-3">
-                      <label for="signInEmail" class="form-label small fw-semibold text-secondary">
+                      <label for="signInEmail" class="form-label">
                         Work Email Address <span class="text-danger">*</span>
                       </label>
                       <div class="input-group">
-                        <span class="input-group-text bg-light text-muted"><i class="bi bi-envelope"></i></span>
-                        <input type="email" class="form-control" id="signInEmail" placeholder="name@company.com" required>
+                        <span class="input-group-text"><i class="bi bi-envelope"></i></span>
+                        <input type="email" class="form-control" id="signInEmail" name="email" autocomplete="username" spellcheck="false" enterkeyhint="next" placeholder="name@company.com" required>
                         <div class="invalid-feedback">Please enter a valid work email address.</div>
                       </div>
                     </div>
 
                     <div class="mb-3">
-                      <div class="d-flex justify-content-between align-items-center mb-1">
-                        <label for="signInPassword" class="form-label small fw-semibold text-secondary mb-0">
+                      <div class="d-flex flex-wrap justify-content-between align-items-center gap-1 mb-1">
+                        <label for="signInPassword" class="form-label mb-0 text-nowrap">
                           Password <span class="text-danger">*</span>
                         </label>
-                        <span class="text-muted d-none" id="superAdminHint" style="font-size: 0.72rem;">Demo Root: superadmin@trustvendor.com</span>
+                        <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle d-none" id="superAdminHint" style="font-size: 0.7rem;">Demo Root: superadmin@trustvendor.com</span>
                       </div>
                       <div class="input-group">
-                        <span class="input-group-text bg-light text-muted"><i class="bi bi-key"></i></span>
-                        <input type="password" class="form-control" id="signInPassword" placeholder="••••••••" required>
+                        <span class="input-group-text"><i class="bi bi-key"></i></span>
+                        <input type="password" class="form-control" id="signInPassword" name="password" autocomplete="current-password" enterkeyhint="done" placeholder="Enter your password" required>
+                        <button type="button" class="btn btn-outline-secondary btn-toggle-password" data-target="#signInPassword" aria-label="Show password">
+                          <i class="bi bi-eye"></i>
+                        </button>
                         <div class="invalid-feedback">Please enter your password.</div>
                       </div>
                     </div>
 
-                    <button type="submit" class="btn btn-portal-primary w-100 py-2 fw-semibold d-flex align-items-center justify-content-center gap-2 mt-4" id="btnSignInSubmit">
+                    <button type="submit" class="btn btn-portal-primary w-100 py-2 fw-semibold d-flex align-items-center justify-content-center gap-2 mt-4 auth-submit-btn" id="btnSignInSubmit">
                       <span class="spinner-border spinner-border-sm d-none" id="signInSpinner" role="status" aria-hidden="true"></span>
-                      <span>Sign In</span>
+                      <span>Sign In to Workspace</span>
                       <i class="bi bi-arrow-right"></i>
                     </button>
                   </form>
@@ -121,38 +138,88 @@
 
                 <!-- TAB 2: SIGN UP -->
                 <div class="tab-pane fade" id="authTabSignUp" role="tabpanel" aria-labelledby="authTabSignUpBtn">
+
+                  <!-- Compact Onboarding Flow Indicator -->
+                  <div class="auth-flow-bar d-flex align-items-center justify-content-between px-3 py-2 mb-3 rounded-2">
+                    <span class="auth-flow-step active"><span class="auth-flow-num">1</span> Select Role</span>
+                    <i class="bi bi-chevron-right text-muted" style="font-size: 0.7rem;"></i>
+                    <span class="auth-flow-step active"><span class="auth-flow-num">2</span> Link Company</span>
+                    <i class="bi bi-chevron-right text-muted" style="font-size: 0.7rem;"></i>
+                    <span class="auth-flow-step" id="authFlowApprovalStep"><span class="auth-flow-num">3</span> Manager / Admin Approval</span>
+                  </div>
+
                   <form id="authSignUpForm" novalidate>
-                    <div class="row g-2 mb-3">
-                      <div class="col-12">
-                        <label for="signUpName" class="form-label small fw-semibold text-secondary">Full Legal Name <span class="text-danger">*</span></label>
-                        <input type="text" class="form-control form-control-sm" id="signUpName" placeholder="e.g. David Miller" required>
-                        <div class="invalid-feedback">Name is required.</div>
+
+                    <!-- Interactive Role Selector Cards (synced with #signUpRole) -->
+                    <div class="mb-3">
+                      <label class="form-label d-block mb-2">Choose Organization Role <span class="text-danger">*</span></label>
+                      <div class="row g-2" id="signUpRoleCards" role="radiogroup" aria-label="Organization Role">
+                        <div class="col-4">
+                          <button type="button" class="auth-role-tile active w-100 text-start p-2" data-role-value="vendor" aria-pressed="true">
+                            <div class="d-flex align-items-center justify-content-between mb-1">
+                              <i class="bi bi-building-check auth-role-icon"></i>
+                              <i class="bi bi-check-circle-fill auth-role-check"></i>
+                            </div>
+                            <div class="auth-role-name">External Vendor</div>
+                            <div class="auth-role-hint">Submit KYB docs</div>
+                          </button>
+                        </div>
+                        <div class="col-4">
+                          <button type="button" class="auth-role-tile w-100 text-start p-2" data-role-value="manager" aria-pressed="false">
+                            <div class="d-flex align-items-center justify-content-between mb-1">
+                              <i class="bi bi-person-badge auth-role-icon"></i>
+                              <i class="bi bi-check-circle-fill auth-role-check"></i>
+                            </div>
+                            <div class="auth-role-name">Manager</div>
+                            <div class="auth-role-hint">Audit &amp; approve</div>
+                          </button>
+                        </div>
+                        <div class="col-4">
+                          <button type="button" class="auth-role-tile w-100 text-start p-2" data-role-value="admin" aria-pressed="false">
+                            <div class="d-flex align-items-center justify-content-between mb-1">
+                              <i class="bi bi-shield-lock auth-role-icon"></i>
+                              <i class="bi bi-check-circle-fill auth-role-check"></i>
+                            </div>
+                            <div class="auth-role-name">Ops Admin</div>
+                            <div class="auth-role-hint">Create company</div>
+                          </button>
+                        </div>
                       </div>
-                      <div class="col-12">
-                        <label for="signUpEmail" class="form-label small fw-semibold text-secondary">Work Email <span class="text-danger">*</span></label>
-                        <input type="email" class="form-control form-control-sm" id="signUpEmail" placeholder="name@company.com" required>
-                        <div class="invalid-feedback">Valid work email required.</div>
-                      </div>
+                      <!-- Native select preserved for existing JS logic & accessibility -->
+                      <select class="form-select visually-hidden" id="signUpRole" required aria-hidden="true" tabindex="-1">
+                        <option value="vendor" selected>External Vendor</option>
+                        <option value="manager">Procurement Manager</option>
+                        <option value="admin">Operations Admin</option>
+                      </select>
                     </div>
 
                     <div class="row g-2 mb-3">
-                      <div class="col-md-6">
-                        <label for="signUpRole" class="form-label small fw-semibold text-secondary">Organization Role <span class="text-danger">*</span></label>
-                        <select class="form-select form-select-sm" id="signUpRole" required>
-                          <option value="vendor" selected>External Vendor</option>
-                          <option value="manager">Procurement Manager</option>
-                          <option value="admin">Operations Admin</option>
-                        </select>
+                      <div class="col-12 col-sm-6">
+                        <label for="signUpName" class="form-label">Full Legal Name <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                          <span class="input-group-text"><i class="bi bi-person"></i></span>
+                          <input type="text" class="form-control" id="signUpName" name="fullname" autocomplete="name" enterkeyhint="next" placeholder="David Miller" required>
+                          <div class="invalid-feedback">Name is required.</div>
+                        </div>
                       </div>
-                      <div class="col-md-6" id="signUpCategoryGroup">
-                        <label for="signUpCategory" class="form-label small fw-semibold text-secondary">Industry Category</label>
-                        <select class="form-select form-select-sm" id="signUpCategory">
-                          <option value="Logistics / Freight">Logistics / Freight</option>
-                          <option value="IT / Cloud Services">IT / Cloud Services</option>
-                          <option value="Manufacturing / Raw Materials">Manufacturing / Raw Materials</option>
-                          <option value="Consulting / Professional Services">Consulting / Professional Services</option>
-                        </select>
+                      <div class="col-12 col-sm-6">
+                        <label for="signUpEmail" class="form-label">Work Email <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                          <span class="input-group-text"><i class="bi bi-envelope"></i></span>
+                          <input type="email" class="form-control" id="signUpEmail" name="email" autocomplete="username" spellcheck="false" enterkeyhint="next" placeholder="name@company.com" required>
+                          <div class="invalid-feedback">Valid work email required.</div>
+                        </div>
                       </div>
+                    </div>
+
+                    <div class="mb-3" id="signUpCategoryGroup">
+                      <label for="signUpCategory" class="form-label">Industry Category</label>
+                      <select class="form-select" id="signUpCategory">
+                        <option value="Logistics / Freight">Logistics / Freight</option>
+                        <option value="IT / Cloud Services">IT / Cloud Services</option>
+                        <option value="Manufacturing / Raw Materials">Manufacturing / Raw Materials</option>
+                        <option value="Consulting / Professional Services">Consulting / Professional Services</option>
+                      </select>
                     </div>
 
                     <!-- Alert when 0 approved companies exist for Manager / Vendor sign-up -->
@@ -163,34 +230,54 @@
 
                     <!-- Operations Admin: Enter Company Name to Register (auto-created when approved by Super Admin) -->
                     <div class="mb-3 d-none" id="signUpAdminCompanyGroup">
-                      <label for="signUpCompany" class="form-label small fw-semibold text-secondary">Company Name to Register <span class="text-danger">*</span></label>
-                      <input type="text" class="form-control form-control-sm" id="signUpCompany" placeholder="e.g. Horizon Procurement Corp">
-                      <div class="form-text" style="font-size: 0.72rem;">Upon Super Admin approval, this company becomes active for Managers &amp; Vendors.</div>
-                      <div class="invalid-feedback">Company name is required.</div>
+                      <label for="signUpCompany" class="form-label">Company Name to Register <span class="text-danger">*</span></label>
+                      <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-buildings"></i></span>
+                        <input type="text" class="form-control" id="signUpCompany" autocomplete="organization" placeholder="Horizon Procurement Corp">
+                        <div class="invalid-feedback">Company name is required.</div>
+                      </div>
+                      <div class="form-text">Becomes active for Managers &amp; Vendors after Super Admin approval.</div>
                     </div>
 
                     <!-- Vendor only: Enter Vendor Business Name -->
                     <div class="mb-3" id="signUpVendorCompanyGroup">
-                      <label for="signUpVendorBusinessName" class="form-label small fw-semibold text-secondary">Your Vendor Business Name <span class="text-danger">*</span></label>
-                      <input type="text" class="form-control form-control-sm" id="signUpVendorBusinessName" placeholder="e.g. Acme Logistics LLC" required>
-                      <div class="invalid-feedback">Vendor business name is required.</div>
+                      <label for="signUpVendorBusinessName" class="form-label">Your Vendor Business Name <span class="text-danger">*</span></label>
+                      <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-briefcase"></i></span>
+                        <input type="text" class="form-control" id="signUpVendorBusinessName" autocomplete="organization" placeholder="Acme Logistics LLC" required>
+                        <div class="invalid-feedback">Vendor business name is required.</div>
+                      </div>
                     </div>
 
                     <!-- Manager & Vendor: Select Target Approved Company created by an approved Operations Admin -->
                     <div class="mb-3" id="signUpTargetCompanyGroup">
-                      <label for="signUpTargetCompany" class="form-label small fw-semibold text-secondary" id="signUpTargetCompanyLabel">Select Target Approved Company <span class="text-danger">*</span></label>
-                      <select class="form-select form-select-sm" id="signUpTargetCompany" required></select>
-                      <div class="form-text" id="signUpTargetCompanyHelp" style="font-size: 0.72rem;">Select the approved Operations Admin company you are signing up under.</div>
+                      <label for="signUpTargetCompany" class="form-label" id="signUpTargetCompanyLabel">Target Approved Company <span class="text-danger">*</span></label>
+                      <select class="form-select" id="signUpTargetCompany" required></select>
+                      <div class="form-text" id="signUpTargetCompanyHelp">Select the approved Operations Admin company you are signing up under.</div>
                       <div class="invalid-feedback">Please select an approved company.</div>
                     </div>
 
                     <div class="mb-3">
-                      <label for="signUpPassword" class="form-label small fw-semibold text-secondary">Password <span class="text-danger">*</span></label>
-                      <input type="password" class="form-control form-control-sm" id="signUpPassword" placeholder="Minimum 6 characters" minlength="6" required>
-                      <div class="invalid-feedback">At least 6 characters required.</div>
+                      <div class="d-flex justify-content-between align-items-center mb-1">
+                        <label for="signUpPassword" class="form-label mb-0">Password <span class="text-danger">*</span></label>
+                        <span class="small fw-semibold" id="signUpPasswordStrengthLabel" style="font-size: 0.72rem;"></span>
+                      </div>
+                      <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-key"></i></span>
+                        <input type="password" class="form-control" id="signUpPassword" name="new-password" autocomplete="new-password" enterkeyhint="done" placeholder="Minimum 6 characters" minlength="6" required>
+                        <button type="button" class="btn btn-outline-secondary btn-toggle-password" data-target="#signUpPassword" aria-label="Show password">
+                          <i class="bi bi-eye"></i>
+                        </button>
+                        <div class="invalid-feedback">At least 6 characters required.</div>
+                      </div>
+                      <div class="auth-strength-track d-flex gap-1 mt-2" aria-hidden="true">
+                        <span class="auth-strength-seg" id="pwSeg1"></span>
+                        <span class="auth-strength-seg" id="pwSeg2"></span>
+                        <span class="auth-strength-seg" id="pwSeg3"></span>
+                      </div>
                     </div>
 
-                    <button type="submit" class="btn btn-success w-100 py-2 fw-semibold d-flex align-items-center justify-content-center gap-2 mt-3" id="btnSignUpSubmit">
+                    <button type="submit" class="btn btn-success w-100 py-2 fw-semibold d-flex align-items-center justify-content-center gap-2 mt-3 auth-submit-btn" id="btnSignUpSubmit">
                       <span class="spinner-border spinner-border-sm d-none" id="signUpSpinner" role="status" aria-hidden="true"></span>
                       <span>Create Account</span>
                       <i class="bi bi-arrow-right"></i>
@@ -202,40 +289,42 @@
             </div>
 
             <!-- Fast Role Switcher (Pre-configured demo access - Shown only in Demo Stage) -->
-            <div class="bg-light border-top p-3 rounded-bottom d-none" id="demoPersonaSection">
+            <div class="border-top p-3 d-none" id="demoPersonaSection">
               <div class="d-flex align-items-center justify-content-between mb-2">
-                <span class="text-muted fw-bold" style="font-size: 0.7rem; letter-spacing: 0.05em; text-transform: uppercase;">
-                  <i class="bi bi-key-fill text-secondary me-1"></i> Quick Sign-In
+                <span class="fw-bold text-uppercase" style="font-size: 0.7rem; letter-spacing: 0.06em;">
+                  <i class="bi bi-lightning-charge-fill text-warning me-1"></i> Quick Sign-In
                 </span>
                 <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle" style="font-size: 0.65rem;">Sandbox Stage</span>
               </div>
               <div class="d-flex flex-wrap gap-1">
-                <button type="button" class="btn btn-white btn-sm border bg-white py-1 px-2 text-dark" data-demo-login="superadmin" style="font-size: 0.74rem;">
+                <button type="button" class="btn btn-sm demo-role-btn py-1 px-2" data-demo-login="superadmin" style="font-size: 0.74rem;">
                   <i class="bi bi-shield-shaded me-1 text-purple"></i> Super Admin
                 </button>
-                <button type="button" class="btn btn-white btn-sm border bg-white py-1 px-2 text-dark" data-demo-login="admin" style="font-size: 0.74rem;">
+                <button type="button" class="btn btn-sm demo-role-btn py-1 px-2" data-demo-login="admin" style="font-size: 0.74rem;">
                   <i class="bi bi-shield-lock me-1 text-warning"></i> Ops Admin
                 </button>
-                <button type="button" class="btn btn-white btn-sm border bg-white py-1 px-2 text-dark" data-demo-login="manager" id="authCardManager" style="font-size: 0.74rem;">
+                <button type="button" class="btn btn-sm demo-role-btn py-1 px-2" data-demo-login="manager" id="authCardManager" style="font-size: 0.74rem;">
                   <i class="bi bi-shield-check me-1 text-success"></i> Manager
                 </button>
-                <button type="button" class="btn btn-white btn-sm border bg-white py-1 px-2 text-dark" data-demo-login="vendor-approved" id="authCardVendor" style="font-size: 0.74rem;">
+                <button type="button" class="btn btn-sm demo-role-btn py-1 px-2" data-demo-login="vendor-approved" id="authCardVendor" style="font-size: 0.74rem;">
                   <i class="bi bi-building-check me-1 text-primary"></i> Vendor
                 </button>
-                <button type="button" class="btn btn-white btn-sm border bg-white py-1 px-2 text-dark" data-demo-login="vendor-pending" style="font-size: 0.74rem;">
+                <button type="button" class="btn btn-sm demo-role-btn py-1 px-2" data-demo-login="vendor-pending" style="font-size: 0.74rem;">
                   <i class="bi bi-hourglass-split me-1 text-muted"></i> Pending
                 </button>
               </div>
             </div>
 
           </div>
+        </main>
 
-          <!-- Enterprise Legal Footer -->
-          <div class="text-center mt-4 text-muted" style="font-size: 0.75rem;">
-            &copy; 2026 TrustVendor Technologies Inc. &bull; Enterprise B2B Vendor Governance &amp; Compliance Portal
-          </div>
+        <!-- Minimal Legal Footer -->
+        <footer class="container text-center">
+          <p class="auth-footer-text small mb-0">
+            &copy; 2026 TrustVendor Technologies Inc.
+          </p>
+        </footer>
 
-        </div>
       </section>
 
       <!-- =====================================================================
