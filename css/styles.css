@@ -851,7 +851,7 @@ textarea:focus-visible,
 #view-auth .portal-card.auth-card-rich {
   background-color: #FFFFFF;
   color: var(--portal-slate-900);
-  border: 1px solid #CBD5E1 !important;
+  border: 1.5px solid #64748B !important;
   border-radius: 12px;
   box-shadow: 0 20px 44px -12px rgba(10, 37, 64, 0.24), 0 4px 12px rgba(15, 23, 42, 0.08) !important;
 }
@@ -907,14 +907,14 @@ textarea:focus-visible,
 
 /* Compact Flow Bar */
 .auth-flow-bar {
-  background-color: #F1F5F9;
-  border: 1px solid #CBD5E1;
+  background-color: #E2E8F0;
+  border: 1px solid #64748B;
 }
 
 .auth-flow-step {
   font-size: 0.72rem;
   font-weight: 600;
-  color: #475569;
+  color: #334155;
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
@@ -939,7 +939,7 @@ textarea:focus-visible,
 /* Interactive Role Tiles */
 .auth-role-tile {
   background-color: #F8FAFC;
-  border: 1.5px solid #CBD5E1;
+  border: 1.5px solid #64748B;
   border-radius: 8px;
   color: var(--portal-slate-900);
   cursor: pointer;
@@ -947,20 +947,20 @@ textarea:focus-visible,
 }
 
 .auth-role-tile:hover {
-  border-color: #64748B;
-  background-color: #F1F5F9;
+  border-color: var(--portal-navy);
+  background-color: #E2E8F0;
   transform: translateY(-1px);
 }
 
 .auth-role-tile.active {
-  background-color: #EFF6FF;
+  background-color: #DBEAFE;
   border-color: var(--portal-navy);
   box-shadow: 0 0 0 1px var(--portal-navy);
 }
 
 .auth-role-icon {
   font-size: 1rem;
-  color: #475569;
+  color: #334155;
 }
 
 .auth-role-tile.active .auth-role-icon {
@@ -985,7 +985,7 @@ textarea:focus-visible,
 
 .auth-role-hint {
   font-size: 0.68rem;
-  color: #475569;
+  color: #334155;
   margin-top: 0.1rem;
 }
 
@@ -994,7 +994,7 @@ textarea:focus-visible,
   flex: 1;
   height: 4px;
   border-radius: 999px;
-  background-color: #E2E8F0;
+  background-color: #94A3B8;
   transition: background-color 0.2s ease;
 }
 
