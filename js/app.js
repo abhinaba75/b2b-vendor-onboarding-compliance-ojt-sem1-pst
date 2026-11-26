@@ -434,7 +434,7 @@
         });
       }
 
-      // 2. Sign Up Form
+      // 2. Sign Up Form (Dynamic per Role: Ops Admin vs Manager vs Vendor + Approved Companies Dropdown)
       const signUpForm = document.getElementById('authSignUpForm');
       const roleSelectEl = document.getElementById('signUpRole');
       const adminCompanyGroup = document.getElementById('signUpAdminCompanyGroup');
@@ -534,12 +534,19 @@
           if (spinner) spinner.classList.remove('d-none');
 
           try {
+            const roleVal = roleSelect.value;
+            const companyText = roleVal === 'admin'
+              ? (adminCompanyInput ? adminCompanyInput.value : '')
+              : (roleVal === 'vendor' && vendorBusinessInput ? vendorBusinessInput.value : '');
+            const targetCompanyId = targetCompanySelect ? targetCompanySelect.value : '';
+
             const newUser = await window.PortalAuth.createUserWithEmailAndPassword({
               email: emailInput.value,
               password: passwordInput.value,
               name: nameInput.value,
-              role: roleSelect.value,
-              company: companyInput.value,
+              role: roleVal,
+              company: companyText,
+              targetCompanyId: targetCompanyId,
               category: categorySelect ? categorySelect.value : 'Logistics / Freight'
             });
 
@@ -555,7 +562,7 @@
           } catch (err) {
             window.PortalUI.showErrorToast(err.message, 'Sign Up Failed');
           } finally {
-            if (submitBtn) submitBtn.disabled = false;
+            updateSignUpRoleUI();
             if (spinner) spinner.classList.add('d-none');
           }
         });
@@ -612,7 +619,11 @@
       if (emailEl) emailEl.textContent = user.email;
       if (nameEl) nameEl.textContent = user.name || 'N/A';
       if (roleEl) roleEl.textContent = user.role.toUpperCase();
-      if (companyEl) companyEl.textContent = user.company || 'N/A';
+      if (companyEl) {
+        companyEl.textContent = (user.role === 'vendor' && user.targetCompanyName)
+          ? `${user.company} (Under: ${user.targetCompanyName})`
+          : (user.company || 'N/A');
+      }
       if (dateEl) dateEl.textContent = user.createdAt ? new Date(user.createdAt).toLocaleString() : 'Just now';
 
       if (approverEl) {
@@ -1566,14 +1577,18 @@
             customDocumentTypes: customDocumentTypes
           };
 
-          window.LocalDB.saveRequirementSchema(newSchema);
-          window.PortalUI.showSuccessToast('Compliance requirements published successfully.', 'Policy Updated');
+          const curUser = window.PortalAuth.getCurrentUser();
+          const cid = curUser ? curUser.companyId : null;
+          window.LocalDB.saveRequirementSchema(newSchema, cid);
+          window.PortalUI.showSuccessToast('Company compliance requirements published successfully.', 'Policy Updated');
         });
       }
     },
 
     populateManagerRequirementForm() {
-      const schema = window.LocalDB.getRequirementSchema();
+      const curUser = window.PortalAuth.getCurrentUser();
+      const cid = curUser ? curUser.companyId : null;
+      const schema = window.LocalDB.getRequirementSchema(cid);
       const docCountInput = document.getElementById('reqDocCountInput');
       const deadlineInput = document.getElementById('reqSubmissionDeadline');
       const customDocList = document.getElementById('customDocTypesList');
@@ -1614,9 +1629,18 @@
     renderVendorWorkspace(user) {
       console.log('🔒 Enforcing strict vendor UID data isolation for:', user.uid);
 
+      const targetCompBadge = document.getElementById('vendorTargetCompanyBadge');
+      if (targetCompBadge) {
+        targetCompBadge.textContent = user.targetCompanyName
+          ? `Supplying: ${user.targetCompanyName}`
+          : '';
+      }
+
       // 1. Fetch only this vendor's data
       const vendorRecord = window.LocalDB.getVendorByUserId(user.uid) || {
         id: user.vendorId || 'VEN-NEW',
+        companyId: user.companyId || null,
+        targetCompanyName: user.targetCompanyName || '',
         name: user.company || user.name,
         category: user.category || 'Logistics / Freight',
         email: user.email,
@@ -2051,15 +2075,21 @@
         };
       }
 
-      // Reset to Default Factory Seed
+      // Reset to Default Factory Seed (uses Bootstrap confirm modal, zero native confirm)
       const btnResetDB = document.getElementById('btnResetLocalDBToSeed');
       if (btnResetDB) {
         btnResetDB.onclick = () => {
-          if (confirm('Are you sure you want to reset the database to default initial state? All local modifications will be replaced.')) {
-            window.LocalDB.resetToDefault();
-            window.PortalUI.showToast('Database reset to factory initial defaults.', 'info', 'Database Reset');
-            setTimeout(() => window.location.reload(), 800);
-          }
+          this.openConfirmModal({
+            title: 'Reset Database to Factory Defaults',
+            message: 'Are you sure you want to reset the database to factory defaults? All custom users, vendor dossiers, settings, and audit logs will be replaced.',
+            confirmLabel: 'Reset Database',
+            confirmBtnClass: 'btn-danger',
+            onConfirm: () => {
+              window.LocalDB.resetToDefault();
+              window.PortalUI.showToast('Database reset to factory initial defaults.', 'info', 'Database Reset');
+              setTimeout(() => window.location.reload(), 800);
+            }
+          });
         };
       }
     },
