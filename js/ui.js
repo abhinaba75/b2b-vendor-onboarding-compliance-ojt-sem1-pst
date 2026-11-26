@@ -3343,14 +3343,14 @@
     if (window.LocalDB && typeof window.LocalDB.getVendors === 'function') {
       // In production mode, respect the clean zero-vendor state
       if (typeof window.LocalDB.isDemoMode === 'function' && !window.LocalDB.isDemoMode()) {
-        state.table.allVendors = window.LocalDB.getVendors() || [];
+        state.table.allVendors = getScopedVendors();
         setTimeout(() => {
           refreshUIWithVendors(state.table.allVendors);
         }, 80);
         return;
       }
 
-      const dbVendors = window.LocalDB.getVendors();
+      const dbVendors = getScopedVendors();
       if (dbVendors && dbVendors.length > 0) {
         state.table.allVendors = [...dbVendors];
         setTimeout(() => {
