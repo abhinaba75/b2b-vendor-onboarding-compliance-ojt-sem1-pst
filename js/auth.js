@@ -203,9 +203,10 @@
      * @param {object} param0 { email, password, name, role, company, dba, category, phone }
      * @returns {Promise<object>} New user record with PENDING_APPROVAL status
      */
-    async createUserWithEmailAndPassword({ email, password, name, role, company, dba = '', category = 'Logistics / Freight', phone = '' }) {
+    async createUserWithEmailAndPassword({ email, password, name, role, company, targetCompanyId = '', dba = '', category = 'Logistics / Freight', phone = '' }) {
       const cleanEmail = (email || '').trim().toLowerCase();
       const cleanPassword = (password || '').trim();
+      const cleanBusinessName = (company || '').trim();
 
       if (!cleanEmail || !cleanPassword) {
         throw new Error('Email and password are required for registration.');
@@ -228,27 +229,70 @@
         throw new Error('Super Admin accounts are pre-set and cannot be registered via public signup.');
       }
 
-      // HIERARCHICAL APPROVAL ROUTING
-      const routing = this.resolveApprovalRouting(role);
+      let resolvedCompanyId = null;
+      let resolvedCompanyName = cleanBusinessName;
+      let targetCompanyName = null;
+
+      if (role === 'admin') {
+        if (!cleanBusinessName) {
+          throw new Error('Company Name is required for Operations Admin registration.');
+        }
+        const existingCompany = window.LocalDB.getCompanyByName(cleanBusinessName);
+        if (existingCompany && existingCompany.status === 'APPROVED') {
+          throw new Error(`Company "${cleanBusinessName}" is already registered and approved under another Operations Admin.`);
+        }
+        // Admin company stays pending until Super Admin approves the Ops Admin account
+        resolvedCompanyId = null;
+        resolvedCompanyName = cleanBusinessName;
+      } else {
+        const approvedCompanies = window.LocalDB.getApprovedCompanies();
+        if (!approvedCompanies.length) {
+          throw new Error('No approved companies are registered yet. A Super Admin must approve at least one Operations Admin first.');
+        }
+
+        const selectedComp = approvedCompanies.find(c => c.id === targetCompanyId);
+        if (!selectedComp) {
+          throw new Error('Please select a valid approved Company to register under.');
+        }
+
+        resolvedCompanyId = selectedComp.id;
+        targetCompanyName = selectedComp.name;
+
+        if (role === 'manager') {
+          resolvedCompanyName = selectedComp.name;
+        } else if (role === 'vendor') {
+          if (!cleanBusinessName) {
+            throw new Error('Your Vendor Business Name is required.');
+          }
+          resolvedCompanyName = cleanBusinessName;
+        }
+      }
+
+      // HIERARCHICAL & COMPANY-SCOPED APPROVAL ROUTING
+      const routing = this.resolveApprovalRouting(role, resolvedCompanyId);
       const newUid = 'usr_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5);
+      const hashedPassword = await this.hashPassword(cleanPassword);
 
       const newUser = {
         uid: newUid,
         email: cleanEmail,
-        password: cleanPassword,
-        name: name || cleanEmail.split('@')[0],
+        password: hashedPassword,
+        name: (name || '').trim() || cleanEmail.split('@')[0],
         role: role, // 'admin' | 'manager' | 'vendor'
         status: 'PENDING_APPROVAL', // Stage 1 Flag
-        company: company || 'Independent Organization',
+        company: resolvedCompanyName,
+        companyId: resolvedCompanyId,
+        targetCompanyName: targetCompanyName,
         dba: dba,
         category: category,
         phone: phone,
         assignedApproverRole: routing.approverRole,
         assignedApproverEmail: routing.approverEmail,
+        assignedApprover: routing.approverEmail,
         createdAt: new Date().toISOString()
       };
 
-      // If user is a vendor, initialize matching vendor dossier stub in vendors_db
+      // If user is a vendor, initialize matching vendor dossier stub in vendors_db scoped to targetCompanyId
       if (role === 'vendor') {
         const newVendorId = `VEN-${Math.floor(1000 + Math.random() * 9000)}`;
         newUser.vendorId = newVendorId;
@@ -256,8 +300,10 @@
         const vendorRecord = {
           id: newVendorId,
           userId: newUid,
-          name: company || newUser.name,
-          dba: dba || company,
+          companyId: resolvedCompanyId,
+          targetCompanyName: targetCompanyName,
+          name: resolvedCompanyName || newUser.name,
+          dba: dba || resolvedCompanyName,
           category: category,
           ein: '',
           email: cleanEmail,
@@ -280,7 +326,7 @@
         newUser.role,
         `Account Registered (Routed to ${routing.approverRole.toUpperCase()} for approval)`,
         newUid,
-        { approver: routing.approverEmail }
+        { approver: routing.approverEmail, companyId: resolvedCompanyId, company: resolvedCompanyName, targetCompanyName }
       );
 
       this.currentUser = newUser;
@@ -292,15 +338,15 @@
     }
 
     /**
-     * Resolves the hierarchical approval routing target
-     * @param {'admin'|'manager'|'vendor'} role 
+     * Resolves the hierarchical approval routing target strictly within target companyId
+     * @param {'admin'|'manager'|'vendor'} role
+     * @param {string|null} [companyId=null]
      * @returns {{ approverRole: string, approverEmail: string }}
      */
-    resolveApprovalRouting(role) {
+    resolveApprovalRouting(role, companyId = null) {
       const allUsers = window.LocalDB.getUsers();
 
       if (role === 'admin') {
-        // Admins always route to Super Admin
         return {
           approverRole: 'superadmin',
           approverEmail: HARDCODED_SUPER_ADMIN.email
@@ -308,23 +354,27 @@
       }
 
       if (role === 'manager') {
-        // Managers route to active Admin, or Super Admin fallback
-        const activeAdmin = allUsers.find(u => u.role === 'admin' && u.status === 'APPROVED');
+        const companyAdmin = companyId
+          ? allUsers.find(u => u.role === 'admin' && u.status === 'APPROVED' && u.companyId === companyId)
+          : allUsers.find(u => u.role === 'admin' && u.status === 'APPROVED');
         return {
-          approverRole: activeAdmin ? 'admin' : 'superadmin',
-          approverEmail: activeAdmin ? activeAdmin.email : HARDCODED_SUPER_ADMIN.email
+          approverRole: companyAdmin ? 'admin' : 'superadmin',
+          approverEmail: companyAdmin ? companyAdmin.email : HARDCODED_SUPER_ADMIN.email
         };
       }
 
       if (role === 'vendor') {
-        // Vendors route to active Manager, or Admin / Super Admin fallback
-        const activeManager = allUsers.find(u => u.role === 'manager' && u.status === 'APPROVED');
-        if (activeManager) {
-          return { approverRole: 'manager', approverEmail: activeManager.email };
+        const companyManager = companyId
+          ? allUsers.find(u => u.role === 'manager' && u.status === 'APPROVED' && u.companyId === companyId)
+          : allUsers.find(u => u.role === 'manager' && u.status === 'APPROVED');
+        if (companyManager) {
+          return { approverRole: 'manager', approverEmail: companyManager.email };
         }
-        const activeAdmin = allUsers.find(u => u.role === 'admin' && u.status === 'APPROVED');
-        if (activeAdmin) {
-          return { approverRole: 'admin', approverEmail: activeAdmin.email };
+        const companyAdmin = companyId
+          ? allUsers.find(u => u.role === 'admin' && u.status === 'APPROVED' && u.companyId === companyId)
+          : allUsers.find(u => u.role === 'admin' && u.status === 'APPROVED');
+        if (companyAdmin) {
+          return { approverRole: 'admin', approverEmail: companyAdmin.email };
         }
         return { approverRole: 'superadmin', approverEmail: HARDCODED_SUPER_ADMIN.email };
       }
@@ -332,15 +382,50 @@
       return { approverRole: 'superadmin', approverEmail: HARDCODED_SUPER_ADMIN.email };
     }
 
+    /**
+     * Auto-creates or activates the single Company owned by an Operations Admin
+     * when Super Admin approves or provisions them.
+     */
+    syncAdminCompanyRecord(adminUser, makeActive = true) {
+      if (!adminUser || adminUser.role !== 'admin') return null;
+      let existing = (adminUser.companyId && window.LocalDB.getCompanyById(adminUser.companyId))
+        || window.LocalDB.getCompanyByAdminUid(adminUser.uid);
+
+      if (makeActive) {
+        const nameConflict = window.LocalDB.getCompanyByName(adminUser.company);
+        if (nameConflict && nameConflict.ownerAdminUid !== adminUser.uid && nameConflict.status === 'APPROVED') {
+          throw new Error(`An approved company named "${adminUser.company}" already exists.`);
+        }
+        const comp = window.LocalDB.saveCompany({
+          id: existing ? existing.id : ('cmp_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4)),
+          name: (adminUser.company || 'Enterprise Operations').trim(),
+          ownerAdminUid: adminUser.uid,
+          ownerAdminEmail: adminUser.email,
+          status: 'APPROVED',
+          approvedAt: (existing && existing.approvedAt) || new Date().toISOString()
+        });
+        window.LocalDB.updateUser(adminUser.uid, {
+          companyId: comp.id,
+          targetCompanyName: comp.name
+        });
+        if (typeof window.dispatchEvent === 'function') {
+          window.dispatchEvent(new CustomEvent('companies:updated', { detail: comp }));
+        }
+        return comp;
+      } else if (existing) {
+        const updatedComp = window.LocalDB.updateCompany(existing.id, { status: 'INACTIVE' });
+        if (typeof window.dispatchEvent === 'function') {
+          window.dispatchEvent(new CustomEvent('companies:updated', { detail: updatedComp }));
+        }
+        return updatedComp;
+      }
+      return null;
+    }
+
     /* =========================================================================
-       3. APPROVAL & REJECTION ACTIONS (4-Tier Chain of Command)
+       3. APPROVAL & REJECTION ACTIONS (4-Tier Chain of Command + Company Isolation)
        ========================================================================= */
 
-    /**
-     * Approves a pending user account
-     * @param {string} targetUid 
-     * @param {string} [approverNotes='']
-     */
     approveAccount(targetUid, approverNotes = '') {
       if (!this.currentUser) throw new Error('Unauthorized');
 
@@ -427,7 +512,7 @@
         this.currentUser.role,
         `Rejected ${target.role.toUpperCase()} account for ${target.email}: ${reason}`,
         targetUid,
-        { reason }
+        { reason, companyId: target.companyId || null }
       );
 
       if (typeof window.dispatchEvent === 'function') {
@@ -437,7 +522,21 @@
     }
 
     /**
-     * Validates if active role has authority to approve target role
+     * Validates both hierarchical role authority AND strict per-company tenant boundary
+     */
+    validateCanManageRecord(actorUser, targetUser) {
+      if (!actorUser) throw new Error('Unauthorized');
+      this.validateCanApprove(actorUser.role, targetUser.role);
+      if (actorUser.role !== 'superadmin') {
+        if (!actorUser.companyId || targetUser.companyId !== actorUser.companyId) {
+          throw new Error('Tenant Isolation Violation: You can only manage users belonging to your own Company.');
+        }
+      }
+      return true;
+    }
+
+    /**
+     * Validates if active role has authority to approve or manage target role
      */
     validateCanApprove(actorRole, targetRole) {
       const rank = { superadmin: 4, admin: 3, manager: 2, vendor: 1 };
