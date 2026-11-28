@@ -253,15 +253,15 @@
       const buildHtml = (headerText) => {
         if (!items.length) {
           return `
-            <div class="text-uppercase text-muted fw-bold small px-3 mb-2" style="font-size:0.7rem; letter-spacing:0.08em;">${headerText}</div>
-            <div class="px-3 py-2 text-muted small fst-italic">Restricted until account approval.</div>
+            <div class="text-uppercase text-muted fw-semibold px-3 mb-2" style="font-size:0.68rem; letter-spacing:0.06em;">${headerText}</div>
+            <div class="px-3 py-2 text-muted small">Restricted until account approval.</div>
           `;
         }
         return `
-          <div class="text-uppercase text-muted fw-bold small px-3 mb-2" style="font-size:0.7rem; letter-spacing:0.08em;">${headerText}</div>
+          <div class="text-uppercase text-muted fw-semibold px-3 mb-2" style="font-size:0.68rem; letter-spacing:0.06em;">${headerText}</div>
           ${items.map(item => `
             <a href="#" class="nav-link ${item.active ? 'active' : ''}" data-portal-nav="${item.key}" ${item.tabTarget ? `data-tab-target="${item.tabTarget}"` : ''} ${item.modalTarget ? `data-modal-target="${item.modalTarget}"` : ''}>
-              <i class="bi ${item.icon}"></i>
+              <i class="bi ${item.icon}" aria-hidden="true"></i>
               <span>${item.label}</span>
             </a>
           `).join('')}
@@ -289,20 +289,20 @@
         if (settingsToggle) settingsToggle.checked = isDemo;
         if (modeBadge) {
           if (isDemo) {
-            modeBadge.className = 'badge rounded-pill bg-warning-subtle text-warning-emphasis border border-warning-subtle small fw-bold';
-            modeBadge.innerHTML = '<i class="bi bi-flask me-1"></i> Demo / Sandbox';
+            modeBadge.className = 'tv-stage-badge is-demo';
+            modeBadge.innerHTML = '<span class="tv-stage-dot" aria-hidden="true"></span> Demo / Sandbox';
           } else {
-            modeBadge.className = 'badge rounded-pill bg-success-subtle text-success border border-success-subtle small fw-bold';
-            modeBadge.innerHTML = '<i class="bi bi-shield-check me-1"></i> Production Mode';
+            modeBadge.className = 'tv-stage-badge';
+            modeBadge.innerHTML = '<span class="tv-stage-dot" aria-hidden="true"></span> Production Mode';
           }
         }
         if (settingsBadge) {
           if (isDemo) {
-            settingsBadge.className = 'badge bg-warning-subtle text-warning-emphasis border border-warning-subtle';
-            settingsBadge.textContent = 'Sandbox / Demo Stage';
+            settingsBadge.className = 'tv-stage-badge is-demo';
+            settingsBadge.innerHTML = '<span class="tv-stage-dot" aria-hidden="true"></span> Sandbox / Demo Stage';
           } else {
-            settingsBadge.className = 'badge bg-success-subtle text-success border border-success-subtle';
-            settingsBadge.textContent = 'Live Production Mode';
+            settingsBadge.className = 'tv-stage-badge';
+            settingsBadge.innerHTML = '<span class="tv-stage-dot" aria-hidden="true"></span> Live Production Mode';
           }
         }
         if (demoSection) {
@@ -815,19 +815,19 @@
             html += `
               <tr>
                 <td>
-                  <div class="fw-bold text-dark">${u.name || 'Admin Candidate'}</div>
+                  <div class="fw-semibold text-dark">${u.name || 'Admin Candidate'}</div>
                   <div class="text-muted small">${u.email}</div>
                 </td>
-                <td><span class="badge bg-light text-dark border">${u.company || 'Operations'}</span></td>
-                <td><span class="text-muted small">${new Date(u.createdAt).toLocaleDateString()}</span></td>
-                <td><span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Awaiting Root Approval</span></td>
+                <td><span class="badge bg-primary-subtle border">${u.company || 'Operations'}</span></td>
+                <td><span class="text-muted small tv-mono">${new Date(u.createdAt).toLocaleDateString()}</span></td>
+                <td><span class="status-badge status-badge-pending">Awaiting Root Approval</span></td>
                 <td class="text-end">
-                  <div class="btn-group btn-group-sm">
-                    <button type="button" class="btn btn-outline-success btn-action-approve-user" data-uid="${u.uid}">
-                      <i class="bi bi-check-lg me-1"></i> Approve
+                  <div class="d-inline-flex gap-1">
+                    <button type="button" class="btn btn-sm btn-outline-success btn-action-approve-user" data-uid="${u.uid}">
+                      <i class="bi bi-check-lg me-1" aria-hidden="true"></i> Approve
                     </button>
-                    <button type="button" class="btn btn-outline-danger btn-action-reject-user" data-uid="${u.uid}">
-                      <i class="bi bi-x-lg me-1"></i> Reject
+                    <button type="button" class="btn btn-sm btn-outline-danger btn-action-reject-user" data-uid="${u.uid}">
+                      <i class="bi bi-x-lg me-1" aria-hidden="true"></i> Reject
                     </button>
                   </div>
                 </td>
@@ -853,14 +853,14 @@
             const mgrCount = allUsers.filter(u => u.role === 'manager' && u.companyId === c.id).length;
             const venCount = allUsers.filter(u => u.role === 'vendor' && u.companyId === c.id).length;
             const statusBadge = c.status === 'APPROVED'
-              ? '<span class="badge bg-success-subtle text-success border border-success-subtle">Approved / Active</span>'
-              : '<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Inactive</span>';
+              ? '<span class="status-badge status-badge-approved">Approved / Active</span>'
+              : '<span class="tier-badge tier-badge-2">Inactive</span>';
             return `
               <tr>
-                <td><strong class="text-dark">${c.name}</strong><br><small class="text-muted">${c.id}</small></td>
+                <td><strong class="text-dark">${c.name}</strong><br><small class="text-muted tv-mono">${c.id}</small></td>
                 <td><span class="small">${c.ownerAdminEmail || 'N/A'}</span></td>
-                <td><span class="small text-muted">${mgrCount} Manager(s) • ${venCount} Vendor(s)</span></td>
-                <td><span class="small text-muted">${c.approvedAt ? new Date(c.approvedAt).toLocaleDateString() : 'N/A'}</span></td>
+                <td><span class="small text-muted tv-mono">${mgrCount} Manager(s) · ${venCount} Vendor(s)</span></td>
+                <td><span class="small text-muted tv-mono">${c.approvedAt ? new Date(c.approvedAt).toLocaleDateString() : 'N/A'}</span></td>
                 <td>${statusBadge}</td>
               </tr>
             `;
@@ -912,11 +912,11 @@
               <tr>
                 <td><strong>${u.name}</strong><br><small class="text-muted">${u.email}</small></td>
                 <td>${u.company || 'Procurement Unit'}</td>
-                <td><small>${new Date(u.createdAt).toLocaleDateString()}</small></td>
-                <td><span class="badge bg-warning-subtle text-warning-emphasis">Pending Review</span></td>
+                <td><small class="tv-mono text-muted">${new Date(u.createdAt).toLocaleDateString()}</small></td>
+                <td><span class="status-badge status-badge-pending">Pending Review</span></td>
                 <td class="text-end">
-                  <button class="btn btn-sm btn-outline-success btn-action-approve-user me-1" data-uid="${u.uid}">Approve</button>
-                  <button class="btn btn-sm btn-outline-danger btn-action-reject-user" data-uid="${u.uid}">Reject</button>
+                  <button type="button" class="btn btn-sm btn-outline-success btn-action-approve-user me-1" data-uid="${u.uid}">Approve</button>
+                  <button type="button" class="btn btn-sm btn-outline-danger btn-action-reject-user" data-uid="${u.uid}">Reject</button>
                 </td>
               </tr>
             `;
@@ -936,12 +936,12 @@
             html += `
               <tr>
                 <td><strong>${u.company || u.name}</strong><br><small class="text-muted">${u.email}</small></td>
-                <td><span class="badge bg-light text-dark border">${u.category || 'General'}</span></td>
-                <td><small>${new Date(u.createdAt).toLocaleDateString()}</small></td>
-                <td><span class="badge bg-warning-subtle text-warning-emphasis">Pending Verification</span></td>
+                <td><span class="badge bg-primary-subtle border">${u.category || 'General'}</span></td>
+                <td><small class="tv-mono text-muted">${new Date(u.createdAt).toLocaleDateString()}</small></td>
+                <td><span class="status-badge status-badge-pending">Pending Verification</span></td>
                 <td class="text-end">
-                  <button class="btn btn-sm btn-outline-success btn-action-approve-user me-1" data-uid="${u.uid}">Approve</button>
-                  <button class="btn btn-sm btn-outline-danger btn-action-reject-user" data-uid="${u.uid}">Reject</button>
+                  <button type="button" class="btn btn-sm btn-outline-success btn-action-approve-user me-1" data-uid="${u.uid}">Approve</button>
+                  <button type="button" class="btn btn-sm btn-outline-danger btn-action-reject-user" data-uid="${u.uid}">Reject</button>
                 </td>
               </tr>
             `;
@@ -1072,15 +1072,15 @@
             html += `
               <tr>
                 <td><strong>${v.company || v.name}</strong><br><small class="text-muted">${v.email}</small></td>
-                <td><span class="badge bg-light text-dark border">${v.category || 'General'}</span></td>
-                <td><small>${new Date(v.createdAt).toLocaleDateString()}</small></td>
-                <td><span class="badge bg-warning-subtle text-warning-emphasis">Stage 1: Sign-Up Pending Approval</span></td>
+                <td><span class="badge bg-primary-subtle border">${v.category || 'General'}</span></td>
+                <td><small class="tv-mono text-muted">${new Date(v.createdAt).toLocaleDateString()}</small></td>
+                <td><span class="status-badge status-badge-pending">Stage 1 · Pending Approval</span></td>
                 <td class="text-end">
                   <button type="button" class="btn btn-sm btn-outline-success btn-action-approve-user me-1" data-uid="${v.uid}">
-                    <i class="bi bi-unlock-fill me-1"></i> Approve & Unlock Onboarding
+                    <i class="bi bi-unlock me-1" aria-hidden="true"></i> Approve &amp; Unlock
                   </button>
                   <button type="button" class="btn btn-sm btn-outline-danger btn-action-reject-user" data-uid="${v.uid}">
-                    <i class="bi bi-x-circle me-1"></i> Reject
+                    <i class="bi bi-x-circle me-1" aria-hidden="true"></i> Reject
                   </button>
                 </td>
               </tr>
@@ -1141,22 +1141,22 @@
       }
 
       const roleBadgeMap = {
-        admin: '<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Operations Admin</span>',
-        manager: '<span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">Procurement Manager</span>',
-        vendor: '<span class="badge bg-primary-subtle text-primary border border-primary-subtle">External Vendor</span>'
+        admin: '<span class="badge bg-primary-subtle border">Operations Admin</span>',
+        manager: '<span class="badge bg-primary-subtle border">Procurement Manager</span>',
+        vendor: '<span class="badge bg-primary-subtle border">External Vendor</span>'
       };
 
       const statusBadgeMap = {
-        APPROVED: '<span class="badge bg-success-subtle text-success border border-success-subtle">Approved</span>',
-        PENDING_APPROVAL: '<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Pending</span>',
-        SUSPENDED: '<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Suspended</span>',
-        REJECTED: '<span class="badge bg-danger-subtle text-danger border border-danger-subtle">Rejected</span>'
+        APPROVED: '<span class="status-badge status-badge-approved">Approved</span>',
+        PENDING_APPROVAL: '<span class="status-badge status-badge-pending">Pending</span>',
+        SUSPENDED: '<span class="tier-badge tier-badge-2">Suspended</span>',
+        REJECTED: '<span class="status-badge status-badge-blocked">Rejected</span>'
       };
 
       tbody.innerHTML = users.map(u => {
         const supervisor = u.assignedApproverEmail || u.assignedApprover || 'Unassigned';
         const tenantInfo = (u.role === 'vendor' && u.targetCompanyName)
-          ? `<div class="text-primary" style="font-size:0.74rem;"><i class="bi bi-building me-1"></i>Under: ${u.targetCompanyName}</div>`
+          ? `<div class="text-muted" style="font-size:0.74rem;"><i class="bi bi-building me-1" aria-hidden="true"></i>Under: ${u.targetCompanyName}</div>`
           : '';
         return `
           <tr>
@@ -1173,15 +1173,15 @@
             <td><span class="small text-muted">${supervisor}</span></td>
             <td>${statusBadgeMap[u.status] || u.status}</td>
             <td class="text-end">
-              <div class="btn-group btn-group-sm">
-                <button type="button" class="btn btn-outline-primary btn-edit-junior-user" data-uid="${u.uid}" title="Edit user details & status">
-                  <i class="bi bi-pencil-square me-1"></i> Edit
+              <div class="d-inline-flex gap-1">
+                <button type="button" class="btn btn-sm btn-outline-secondary btn-edit-junior-user" data-uid="${u.uid}" title="Edit user details & status">
+                  Edit
                 </button>
-                <button type="button" class="btn btn-outline-secondary btn-reassign-junior-user" data-uid="${u.uid}" title="Reassign reporting supervisor">
-                  <i class="bi bi-diagram-3 me-1"></i> Reassign
+                <button type="button" class="btn btn-sm btn-outline-secondary btn-reassign-junior-user" data-uid="${u.uid}" title="Reassign reporting supervisor">
+                  Reassign
                 </button>
-                <button type="button" class="btn btn-outline-danger btn-delete-junior-user" data-uid="${u.uid}" title="Remove account">
-                  <i class="bi bi-trash"></i>
+                <button type="button" class="btn btn-sm btn-outline-danger btn-delete-junior-user" data-uid="${u.uid}" aria-label="Remove ${u.name || u.email}" title="Remove account">
+                  <i class="bi bi-trash" aria-hidden="true"></i>
                 </button>
               </div>
             </td>
@@ -1268,7 +1268,7 @@
         }
 
         if (mode === 'create') {
-          if (titleEl) titleEl.innerHTML = '<i class="bi bi-person-plus-fill me-2 text-primary"></i> Provision Junior User Account';
+          if (titleEl) titleEl.innerHTML = '<i class="bi bi-person-plus me-2 text-dark" aria-hidden="true"></i> Provision Junior User Account';
           if (uidInput) uidInput.value = '';
           if (nameInput) nameInput.value = '';
           if (emailInput) {
@@ -1293,8 +1293,8 @@
           if (!target) return;
           if (titleEl) {
             titleEl.innerHTML = mode === 'reassign'
-              ? `<i class="bi bi-diagram-3 me-2 text-primary"></i> Reassign Supervisor: ${target.name}`
-              : `<i class="bi bi-person-gear me-2 text-primary"></i> Edit Account: ${target.name}`;
+              ? `<i class="bi bi-diagram-3 me-2 text-dark" aria-hidden="true"></i> Reassign Supervisor: ${target.name}`
+              : `<i class="bi bi-person-gear me-2 text-dark" aria-hidden="true"></i> Edit Account: ${target.name}`;
           }
           if (uidInput) uidInput.value = target.uid;
           if (nameInput) nameInput.value = target.name || '';
@@ -1455,11 +1455,11 @@
 
       tbody.innerHTML = logs.slice(0, 100).map(l => `
         <tr>
-          <td class="small text-muted text-nowrap">${new Date(l.timestamp).toLocaleString()}</td>
+          <td class="small text-muted text-nowrap tv-mono" style="font-size: 0.78rem;">${new Date(l.timestamp).toLocaleString()}</td>
           <td class="small fw-semibold text-dark">${l.actor || 'System'}</td>
-          <td><span class="badge bg-light text-dark border">${(l.role || 'system').toUpperCase()}</span></td>
+          <td><span class="badge bg-primary-subtle border tv-mono">${(l.role || 'system').toUpperCase()}</span></td>
           <td class="small text-dark">${l.action}</td>
-          <td><code class="small">${l.targetId || 'N/A'}</code></td>
+          <td><code class="small tv-mono text-dark">${l.targetId || 'N/A'}</code></td>
         </tr>
       `).join('');
     },
@@ -1607,14 +1607,14 @@
           const rowId = 'doc_type_' + Date.now();
           const rowHtml = `
             <div class="input-group input-group-sm mb-2 custom-doc-type-row" id="${rowId}">
-              <span class="input-group-text"><i class="bi bi-file-earmark-text"></i></span>
-              <input type="text" class="form-control custom-doc-title-input" placeholder="e.g. ISO 27001 Certification, GST Certificate..." required>
+              <span class="input-group-text"><i class="bi bi-file-earmark-text" aria-hidden="true"></i></span>
+              <input type="text" class="form-control custom-doc-title-input" placeholder="e.g. ISO 27001 Certification, GST Certificate..." aria-label="Custom Document Title" required>
               <div class="input-group-text">
-                <input class="form-check-input mt-0 custom-doc-mandatory-check" type="checkbox" checked title="Is Mandatory?">
-                <label class="form-check-label ms-1 small">Mandatory</label>
+                <input class="form-check-input mt-0 custom-doc-mandatory-check" type="checkbox" checked title="Is Mandatory?" aria-label="Mandatory document">
+                <span class="ms-1 small">Mandatory</span>
               </div>
-              <button class="btn btn-outline-danger" type="button" onclick="document.getElementById('${rowId}').remove()">
-                <i class="bi bi-trash"></i>
+              <button class="btn btn-outline-danger" type="button" onclick="document.getElementById('${rowId}').remove()" aria-label="Remove document requirement">
+                <i class="bi bi-trash" aria-hidden="true"></i>
               </button>
             </div>
           `;
@@ -1681,14 +1681,14 @@
           const rowId = 'doc_type_saved_' + idx;
           html += `
             <div class="input-group input-group-sm mb-2 custom-doc-type-row" id="${rowId}">
-              <span class="input-group-text"><i class="bi bi-file-earmark-text"></i></span>
-              <input type="text" class="form-control custom-doc-title-input" value="${doc.title}" required>
+              <span class="input-group-text"><i class="bi bi-file-earmark-text" aria-hidden="true"></i></span>
+              <input type="text" class="form-control custom-doc-title-input" value="${doc.title}" aria-label="Custom Document Title" required>
               <div class="input-group-text">
-                <input class="form-check-input mt-0 custom-doc-mandatory-check" type="checkbox" ${doc.mandatory ? 'checked' : ''} title="Is Mandatory?">
-                <label class="form-check-label ms-1 small">Mandatory</label>
+                <input class="form-check-input mt-0 custom-doc-mandatory-check" type="checkbox" ${doc.mandatory ? 'checked' : ''} title="Is Mandatory?" aria-label="Mandatory document">
+                <span class="ms-1 small">Mandatory</span>
               </div>
-              <button class="btn btn-outline-danger" type="button" onclick="document.getElementById('${rowId}').remove()">
-                <i class="bi bi-trash"></i>
+              <button class="btn btn-outline-danger btn-remove-custom-doc" type="button" data-remove-row="${rowId}" aria-label="Remove document requirement">
+                <i class="bi bi-trash" aria-hidden="true"></i>
               </button>
             </div>
           `;
@@ -1815,17 +1815,17 @@
         const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
         const seconds = Math.floor((diff % (1000 * 60)) / 1000);
 
-        let urgencyClass = 'alert-info border-info text-info-emphasis';
+        let urgencyClass = 'alert-info';
         if (days <= 2) {
-          urgencyClass = 'alert-danger border-danger text-danger-emphasis';
+          urgencyClass = 'alert-danger';
         } else if (days <= 7) {
-          urgencyClass = 'alert-warning border-warning text-warning-emphasis';
+          urgencyClass = 'alert-warning';
         }
 
         banner.className = `alert ${urgencyClass} d-flex align-items-center gap-3 mb-4`;
         textEl.innerHTML = `
-          <strong>Compliance Submission Deadline:</strong> ${deadlineDateStr} • 
-          <span class="badge bg-dark">${days}d ${hours}h ${minutes}m ${seconds}s remaining</span>
+          <span class="fw-semibold">Compliance Submission Deadline:</span> <span class="tv-mono">${deadlineDateStr}</span>
+          <span class="badge bg-primary ms-2 tv-mono">${days}d ${hours}h ${minutes}m ${seconds}s remaining</span>
         `;
       };
 
@@ -1858,12 +1858,12 @@
       const maxMB = parseInt(settings.maxFileSizeMB || 5, 10);
 
       let html = `
-        <div class="alert alert-light border small text-muted mb-4 d-flex align-items-center justify-content-between">
+        <div class="border rounded-3 small text-muted mb-4 p-3 d-flex flex-wrap align-items-center justify-content-between gap-2" style="background-color: var(--tv-bg); border-color: var(--tv-border) !important;">
           <div>
-            <i class="bi bi-info-circle-fill text-primary me-2"></i>
-            <strong>Manager Compliance Policy:</strong> Minimum <strong>${schema.requiredDocCount}</strong> valid PDFs required (Max ${maxMB}MB each). Quota-Safe metadata extraction enforced.
+            <i class="bi bi-info-circle text-dark me-2" aria-hidden="true"></i>
+            <strong class="text-dark">Manager Compliance Policy:</strong> Minimum <strong class="tv-mono text-dark">${schema.requiredDocCount}</strong> valid PDFs required (Max ${maxMB}MB each). Quota-safe metadata extraction active.
           </div>
-          <span class="badge bg-primary">${docsToRender.length} Configured Slots</span>
+          <span class="badge bg-primary-subtle border tv-mono">${docsToRender.length} Slots</span>
         </div>
       `;
 
@@ -1873,17 +1873,17 @@
         const hasUploaded = !!existingDoc && !isRevision;
 
         let rowCardClass = '';
-        let iconBgClass = 'bg-light text-primary';
+        let iconBgClass = 'bg-light text-dark border';
         let iconClass = 'bi-file-earmark-pdf';
 
         if (isRevision) {
-          rowCardClass = 'border-danger bg-danger-subtle bg-opacity-10';
-          iconBgClass = 'bg-danger text-white';
-          iconClass = 'bi-exclamation-triangle-fill';
+          rowCardClass = 'is-expired';
+          iconBgClass = 'bg-danger-subtle text-danger border border-danger-subtle';
+          iconClass = 'bi-exclamation-triangle';
         } else if (hasUploaded) {
-          rowCardClass = 'border-success bg-success-subtle bg-opacity-10';
-          iconBgClass = 'bg-success text-white';
-          iconClass = 'bi-file-earmark-check-fill';
+          rowCardClass = 'is-uploaded';
+          iconBgClass = 'bg-success-subtle text-success border border-success-subtle';
+          iconClass = 'bi-file-earmark-check';
         }
 
         // Keep PortalUI state synchronized with pre-existing uploads
@@ -1895,21 +1895,21 @@
         }
 
         html += `
-          <div class="document-upload-row portal-card p-3 mb-3 ${rowCardClass}" id="docRow_${req.id}">
+          <div class="document-upload-row ${rowCardClass}" id="docRow_${req.id}">
             <div class="row align-items-center g-3">
               <div class="col-lg-5">
-                <div class="d-flex align-items-start gap-2">
-                  <div class="doc-icon-wrapper ${iconBgClass} p-2 rounded mt-1">
-                    <i class="bi ${iconClass} fs-4"></i>
+                <div class="d-flex align-items-start gap-3">
+                  <div class="doc-icon-wrapper ${iconBgClass} d-inline-flex align-items-center justify-content-center rounded-2 flex-shrink-0 mt-1" style="width: 38px; height: 38px;">
+                    <i class="bi ${iconClass} fs-5" aria-hidden="true"></i>
                   </div>
                   <div>
-                    <h6 class="fw-bold text-dark mb-0">${req.title}</h6>
+                    <h6 class="fw-semibold text-dark mb-0">${req.title}</h6>
                     <small class="text-muted d-block">${req.description || 'Mandatory compliance documentation'}</small>
-                    ${req.mandatory ? '<span class="badge bg-danger-subtle text-danger border border-danger-subtle mt-1" style="font-size:0.7rem;">Mandatory Document</span>' : '<span class="badge bg-light text-muted border mt-1" style="font-size:0.7rem;">Optional / Supporting</span>'}
+                    ${req.mandatory ? '<span class="tier-badge tier-badge-1 mt-2" style="font-size:0.68rem;">Mandatory</span>' : '<span class="tier-badge tier-badge-3 mt-2" style="font-size:0.68rem;">Optional</span>'}
                     ${isRevision ? `
-                      <div class="alert alert-danger py-1 px-2 border-danger small mt-2 mb-0" id="revisionAlert_${req.id}">
-                        <div class="fw-bold text-danger"><i class="bi bi-arrow-repeat me-1"></i> Re-upload Requested by Manager:</div>
-                        <div class="text-danger-emphasis">${existingDoc.revisionReason || 'Document requires re-submission with corrected details.'}</div>
+                      <div class="alert alert-danger py-2 px-3 small mt-2 mb-0" id="revisionAlert_${req.id}">
+                        <div class="fw-semibold text-danger"><i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i> Re-upload Requested by Manager</div>
+                        <div>${existingDoc.revisionReason || 'Document requires re-submission with corrected details.'}</div>
                       </div>
                     ` : ''}
                   </div>
@@ -1918,36 +1918,36 @@
 
               <!-- Quota-Safe PDF File Input -->
               <div class="col-sm-6 col-lg-4">
-                <label for="fileInput_${req.id}" class="form-label small fw-semibold text-secondary mb-1">
-                  Upload PDF <span class="text-muted">(&lt; ${maxMB}MB quota-safe)</span>
+                <label for="fileInput_${req.id}" class="form-label small fw-medium mb-1">
+                  ${hasUploaded ? 'Replace PDF' : 'Upload PDF'} <span class="text-muted">(&lt; ${maxMB}MB)</span>
                 </label>
-                <input type="file" 
-                       class="form-control form-control-sm quota-safe-pdf-input" 
-                       id="fileInput_${req.id}" 
-                       data-doc-id="${req.id}" 
+                <input type="file"
+                       class="form-control form-control-sm quota-safe-pdf-input"
+                       id="fileInput_${req.id}"
+                       data-doc-id="${req.id}"
                        data-doc-key="${req.id}"
                        data-doc-title="${req.title}"
                        data-mandatory="${req.mandatory}"
-                       accept=".pdf,application/pdf" 
+                       accept=".pdf,application/pdf"
                        ${(req.mandatory && (!hasUploaded || isRevision)) ? 'required' : ''}>
                 <div class="small mt-1 text-muted file-meta-feedback" id="metaFeedback_${req.id}">
-                  ${isRevision ? `<span class="text-danger fw-bold"><i class="bi bi-arrow-repeat me-1"></i> Action Required: Upload replacement PDF (Previous: ${existingDoc.docName || 'PDF'})</span>` : (hasUploaded ? `<span class="text-success fw-bold"><i class="bi bi-check-circle-fill me-1"></i> ${existingDoc.docName} (${existingDoc.size})</span>` : 'Accepted format: .pdf (lightweight metadata extraction)')}
+                  ${isRevision ? `<span class="text-danger fw-medium"><i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i> Upload replacement PDF (Prev: ${existingDoc.docName || 'PDF'})</span>` : (hasUploaded ? `<span class="text-success fw-medium"><i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i> ${existingDoc.docName} (${existingDoc.size})</span>` : 'Accepted: .pdf (metadata only)')}
                 </div>
               </div>
 
               <!-- Expiry Date Picker -->
               <div class="col-sm-6 col-lg-3">
-                <label for="expiryDate_${req.id}" class="form-label small fw-semibold text-secondary mb-1">
+                <label for="expiryDate_${req.id}" class="form-label small fw-medium mb-1">
                   Expiration Date <span class="text-danger">*</span>
                 </label>
-                <input type="date" 
-                       class="form-control form-control-sm doc-expiry-input" 
-                       id="expiryDate_${req.id}" 
+                <input type="date"
+                       class="form-control form-control-sm doc-expiry-input"
+                       id="expiryDate_${req.id}"
                        name="expiry_${req.id}"
                        data-doc-id="${req.id}"
                        data-doc-key="${req.id}"
                        value="${existingDoc ? existingDoc.expDate : ''}"
-                       min="${minDate}" 
+                       min="${minDate}"
                        ${req.mandatory ? 'required' : ''}>
                 <div class="invalid-feedback">Must be a valid future expiration date.</div>
               </div>
@@ -2046,12 +2046,12 @@
             feedbackEl.innerHTML = `<span class="text-success fw-bold"><i class="bi bi-check-circle-fill me-1"></i> ${file.name} (${fileSizeKB}) - Quota-Safe Certified</span>`;
           }
           if (rowEl) {
-            rowEl.classList.remove('border-danger');
-            rowEl.classList.add('border-success', 'bg-success-subtle', 'bg-opacity-10');
+            rowEl.classList.remove('is-expired');
+            rowEl.classList.add('is-uploaded');
             const iconWrapper = rowEl.querySelector('.doc-icon-wrapper');
             if (iconWrapper) {
-              iconWrapper.className = 'doc-icon-wrapper bg-success text-white p-2 rounded mt-1';
-              iconWrapper.innerHTML = '<i class="bi bi-file-earmark-check-fill fs-4"></i>';
+              iconWrapper.className = 'doc-icon-wrapper bg-success-subtle text-success border border-success-subtle d-inline-flex align-items-center justify-content-center rounded-2 flex-shrink-0 mt-1';
+              iconWrapper.innerHTML = '<i class="bi bi-file-earmark-check fs-5" aria-hidden="true"></i>';
             }
             const revAlert = document.getElementById(`revisionAlert_${docId}`);
             if (revAlert) revAlert.remove();
