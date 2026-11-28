@@ -233,35 +233,6 @@
    */
   function setInteractiveAuthRole(role) {
     state.selectedAuthRole = role;
-
-    const cardVendor = document.getElementById('authCardVendor');
-    const cardManager = document.getElementById('authCardManager');
-    const badgeVendor = document.getElementById('authBadgeVendor');
-    const badgeManager = document.getElementById('authBadgeManager');
-
-    if (role === 'vendor') {
-      if (cardVendor) {
-        cardVendor.classList.add('border-primary', 'shadow-lg', 'bg-primary-subtle', 'bg-opacity-10');
-        cardVendor.classList.remove('border-slate-200');
-      }
-      if (cardManager) {
-        cardManager.classList.remove('border-primary', 'shadow-lg', 'bg-primary-subtle', 'bg-opacity-10');
-        cardManager.classList.add('border-slate-200');
-      }
-      if (badgeVendor) badgeVendor.classList.remove('d-none');
-      if (badgeManager) badgeManager.classList.add('d-none');
-    } else {
-      if (cardManager) {
-        cardManager.classList.add('border-primary', 'shadow-lg', 'bg-primary-subtle', 'bg-opacity-10');
-        cardManager.classList.remove('border-slate-200');
-      }
-      if (cardVendor) {
-        cardVendor.classList.remove('border-primary', 'shadow-lg', 'bg-primary-subtle', 'bg-opacity-10');
-        cardVendor.classList.add('border-slate-200');
-      }
-      if (badgeManager) badgeManager.classList.remove('d-none');
-      if (badgeVendor) badgeVendor.classList.add('d-none');
-    }
   }
 
   function updateProfileBadge(role) {
@@ -469,6 +440,13 @@
     renderUploadRows(state.form.selectedCategory);
     updateStepperUI();
     recalculateProgress();
+
+    const btnOpenWizard = document.getElementById('btnOpenOnboardingWizard');
+    if (btnOpenWizard) {
+      btnOpenWizard.addEventListener('click', () => {
+        document.getElementById('tabVendorWizardBtn')?.click();
+      });
+    }
   }
 
   function bindCategoryChange() {
@@ -509,12 +487,12 @@
     const minDate = getTodayDateString();
 
     let html = `
-      <div class="alert alert-light border border-slate-200 mb-4 py-2 px-3 d-flex align-items-center justify-content-between">
-        <div>
-          <span class="badge bg-primary text-white me-2">${category}</span>
-          <span class="text-secondary small fw-medium">Compliance Document Stack (${requirements.length} Required Files)</span>
+      <div class="border rounded-3 mb-4 py-2 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2" style="background-color: var(--tv-bg); border-color: var(--tv-border) !important;">
+        <div class="d-flex align-items-center gap-2">
+          <span class="badge bg-primary-subtle border">${category}</span>
+          <span class="text-secondary small fw-medium">Compliance Stack (${requirements.length} Required Files)</span>
         </div>
-        <small class="text-muted"><i class="bi bi-shield-lock-fill text-primary me-1"></i> Quota-Safe Metadata Mode</small>
+        <small class="text-muted tv-mono" style="font-size: 0.74rem;">Quota-Safe Metadata Mode</small>
       </div>
     `;
 
@@ -852,13 +830,13 @@
     }
 
     if (percentage === 100) {
-      progressBar.className = 'progress-bar bg-success progress-bar-striped';
+      progressBar.className = 'progress-bar bg-success';
     } else {
-      progressBar.className = 'progress-bar bg-primary progress-bar-striped progress-bar-animated';
+      progressBar.className = 'progress-bar';
     }
 
     if (stepProgressBar) {
-      const stepPercent = Math.round(((state.form.currentStep - 1) / (state.form.totalSteps - 1)) * 100);
+      const stepPercent = Math.round(((state.form.currentStep - 1) / (state.form.totalSteps - 1)) * 66.67);
       stepProgressBar.style.width = `${stepPercent}%`;
     }
 
@@ -1139,24 +1117,24 @@
     }
 
     container.innerHTML = `
-      <div class="card bg-light border-0 p-3 mb-3">
-        <h6 class="fw-bold text-dark border-bottom pb-2 mb-3">
-          <i class="bi bi-building text-primary me-2"></i> Step 1 Profile Summary
+      <div class="border rounded-3 p-3 mb-3" style="background-color: var(--tv-bg); border-color: var(--tv-border) !important;">
+        <h6 class="fw-semibold text-dark border-bottom pb-2 mb-3" style="border-color: var(--tv-border) !important;">
+          Step 1 · Profile Summary
         </h6>
         <div class="row g-2 small">
-          <div class="col-md-6"><strong>Company Legal Name:</strong> ${legalName}</div>
-          <div class="col-md-6"><strong>Trade Name / DBA:</strong> ${dba}</div>
-          <div class="col-md-6"><strong>Federal EIN / Tax ID:</strong> ${ein} ${state.form.isEinVerified ? '<span class="text-success fw-bold">(Verified Active)</span>' : ''}</div>
-          <div class="col-md-6"><strong>Category:</strong> ${state.form.selectedCategory}</div>
-          <div class="col-md-6"><strong>Compliance Contact:</strong> ${email}</div>
-          <div class="col-md-6"><strong>Phone:</strong> ${phone}</div>
-          <div class="col-12"><strong>Physical Address:</strong> ${address}</div>
+          <div class="col-md-6"><span class="text-muted">Company Legal Name:</span> <strong class="text-dark">${legalName}</strong></div>
+          <div class="col-md-6"><span class="text-muted">Trade Name / DBA:</span> <strong class="text-dark">${dba}</strong></div>
+          <div class="col-md-6"><span class="text-muted">Federal EIN / Tax ID:</span> <strong class="text-dark tv-mono">${ein}</strong> ${state.form.isEinVerified ? '<span class="status-badge status-badge-approved ms-1">Verified</span>' : ''}</div>
+          <div class="col-md-6"><span class="text-muted">Category:</span> <strong class="text-dark">${state.form.selectedCategory}</strong></div>
+          <div class="col-md-6"><span class="text-muted">Compliance Contact:</span> <strong class="text-dark">${email}</strong></div>
+          <div class="col-md-6"><span class="text-muted">Phone:</span> <strong class="text-dark tv-mono">${phone}</strong></div>
+          <div class="col-12"><span class="text-muted">Physical Address:</span> <strong class="text-dark">${address}</strong></div>
         </div>
       </div>
 
-      <div class="card bg-light border-0 p-3 mb-3">
-        <h6 class="fw-bold text-dark border-bottom pb-2 mb-3">
-          <i class="bi bi-files text-primary me-2"></i> Step 2 Compliance Document Stack (${docKeys.length} Files Attached)
+      <div class="border rounded-3 p-3 mb-3" style="background-color: var(--tv-bg); border-color: var(--tv-border) !important;">
+        <h6 class="fw-semibold text-dark border-bottom pb-2 mb-3" style="border-color: var(--tv-border) !important;">
+          Step 2 · Compliance Document Stack (${docKeys.length} Attached)
         </h6>
         ${docsListHtml}
       </div>
@@ -1307,30 +1285,39 @@
 
     trackerContainer.innerHTML = `
       <div class="card-body p-4">
-        <div class="d-flex justify-content-between align-items-start mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-4">
           <div>
-            <span class="badge bg-primary text-white mb-2">${vendor.id || 'VEN-PENDING'}</span>
-            ${vendor.targetCompanyName ? `<span class="badge bg-info-subtle text-info-emphasis border border-info-subtle mb-2 ms-1">Target Company: ${vendor.targetCompanyName}</span>` : ''}
-            <h4 class="fw-bold text-dark mb-1">${vendor.name || 'Vendor Organization'}</h4>
-            <div class="text-muted small"><i class="bi bi-tag-fill me-1"></i> ${vendor.category || 'General'} • Submitted: ${vendor.submissionDate ? new Date(vendor.submissionDate).toLocaleDateString() : 'Active Session'}</div>
+            <div class="d-flex align-items-center gap-2 mb-2">
+              <span class="badge bg-primary-subtle border tv-mono">${vendor.id || 'VEN-PENDING'}</span>
+              ${vendor.targetCompanyName ? `<span class="badge bg-primary-subtle border">Target: ${vendor.targetCompanyName}</span>` : ''}
+            </div>
+            <h4 class="fw-semibold text-dark mb-1">${vendor.name || 'Vendor Organization'}</h4>
+            <div class="text-muted small">${vendor.category || 'General'} · Submitted: ${vendor.submissionDate ? new Date(vendor.submissionDate).toLocaleDateString() : 'Active Session'}</div>
           </div>
           ${statusBadgeHtml}
         </div>
 
         ${alertBannerHtml}
 
-        <h6 class="fw-bold text-dark mb-3"><i class="bi bi-stack me-1 text-primary"></i> Submitted Compliance Documentation Stack</h6>
+        <h6 class="fw-semibold text-dark mb-3">Submitted Compliance Documentation Stack</h6>
         <ul class="list-group mb-4">
           ${docRowsHtml}
         </ul>
 
         <div class="text-end">
-          <button type="button" class="btn btn-outline-secondary btn-sm" onclick="document.getElementById('tabVendorWizardBtn').click()">
-            <i class="bi bi-pencil-square me-1"></i> Update Information
+          <button type="button" class="btn btn-outline-secondary btn-sm btn-open-wizard-edit">
+            <i class="bi bi-pencil-square me-1" aria-hidden="true"></i> Update Information
           </button>
         </div>
       </div>
     `;
+
+    const editBtn = trackerContainer.querySelector('.btn-open-wizard-edit');
+    if (editBtn) {
+      editBtn.addEventListener('click', () => {
+        document.getElementById('tabVendorWizardBtn')?.click();
+      });
+    }
   }
 
   /* ==========================================================================
@@ -1341,6 +1328,22 @@
     bindFilterDropdowns();
     bindExpiringFilterWidget();
     bindSortableHeaders();
+
+    const btnTier1Filter = document.getElementById('btnFilterTier1Risk');
+    if (btnTier1Filter) {
+      btnTier1Filter.addEventListener('click', () => {
+        const selectEl = document.getElementById('filterRiskTier');
+        if (selectEl) {
+          selectEl.value = 'Tier 1';
+          selectEl.dispatchEvent(new Event('change'));
+        }
+      });
+    }
+
+    const btnEmptyReset = document.getElementById('btnResetFiltersEmpty');
+    if (btnEmptyReset) {
+      btnEmptyReset.addEventListener('click', () => resetAllFilters());
+    }
   }
 
   /**
@@ -1465,9 +1468,9 @@
 
         const activeIcon = th.querySelector('i');
         if (activeIcon) {
-          activeIcon.className = state.table.sortDirection === 'asc' 
-            ? 'bi bi-sort-up text-primary ms-1 small' 
-            : 'bi bi-sort-down text-primary ms-1 small';
+          activeIcon.className = state.table.sortDirection === 'asc'
+            ? 'bi bi-sort-up text-dark ms-1 small'
+            : 'bi bi-sort-down text-dark ms-1 small';
         }
 
         applyFiltersAndSort();
@@ -1693,23 +1696,23 @@
       <tr data-vendor-id="${vendor.id}">
         <!-- 1. Company Name -->
         <td>
-          <div class="fw-bold text-dark">${vendor.name}</div>
-          <div class="text-muted small">${vendor.id} ${vendor.dba ? '• DBA: ' + vendor.dba : ''}</div>
+          <div class="fw-semibold text-dark">${vendor.name}</div>
+          <div class="text-muted small tv-mono" style="font-size: 0.76rem;">${vendor.id} ${vendor.dba ? '· ' + vendor.dba : ''}</div>
         </td>
 
         <!-- 2. Category -->
         <td>
-          <span class="badge bg-light text-dark border">${vendor.category || 'Standard'}</span>
+          <span class="badge bg-primary-subtle border">${vendor.category || 'Standard'}</span>
         </td>
 
         <!-- 3. Submission Date -->
         <td>
-          <span class="small text-muted"><i class="bi bi-calendar3 me-1"></i>${subDate}</span>
+          <span class="small text-muted tv-mono">${subDate}</span>
         </td>
 
         <!-- 4. Expiration Date -->
         <td>
-          <div class="small fw-medium">${expInfo.text}</div>
+          <div class="small fw-medium tv-mono">${expInfo.text}</div>
           <div class="small text-muted">${expInfo.subtext}</div>
         </td>
 
@@ -1725,27 +1728,29 @@
 
         <!-- 7. Actions -->
         <td class="text-end">
-          <div class="btn-group btn-group-sm" role="group" aria-label="Vendor Actions">
-            <button type="button" 
-                    class="btn btn-portal-primary btn-sm btn-review-vendor" 
-                    data-action="review" 
+          <div class="d-inline-flex gap-1" role="group" aria-label="Vendor Actions">
+            <button type="button"
+                    class="btn btn-portal-primary btn-sm btn-review-vendor"
+                    data-action="review"
                     data-vendor-id="${vendor.id}"
                     aria-label="Review compliance profile for ${vendor.name}">
-              <i class="bi bi-file-earmark-check me-1"></i> Review
+              Review
             </button>
-            <button type="button" 
-                    class="btn btn-outline-primary btn-sm btn-export-single-vendor" 
-                    data-action="export-single" 
+            <button type="button"
+                    class="btn btn-outline-secondary btn-sm btn-export-single-vendor"
+                    data-action="export-single"
                     data-vendor-id="${vendor.id}"
+                    aria-label="Export PDF dossier for ${vendor.name}"
                     title="Export Individual Dossier (PDF)">
-              <i class="bi bi-file-earmark-pdf"></i>
+              <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>
             </button>
-            <button type="button" 
-                    class="btn btn-outline-secondary btn-sm btn-audit-vendor" 
-                    data-action="audit" 
+            <button type="button"
+                    class="btn btn-outline-secondary btn-sm btn-audit-vendor"
+                    data-action="audit"
                     data-vendor-id="${vendor.id}"
-                    aria-label="View audit trail for ${vendor.name}">
-              <i class="bi bi-clock-history"></i>
+                    aria-label="View audit trail for ${vendor.name}"
+                    title="View Audit Trail">
+              <i class="bi bi-clock-history" aria-hidden="true"></i>
             </button>
           </div>
         </td>
@@ -1757,59 +1762,61 @@
     const statusPill = renderStatusBadgeHtml(vendor.status);
     const tierPill = renderTierBadgeHtml(vendor.tier);
     const expInfo = calculateEarliestExpiryInfo(vendor.docs);
-    const subDate = vendor.submissionDate 
-      ? new Date(vendor.submissionDate).toISOString().split('T')[0] 
+    const subDate = vendor.submissionDate
+      ? new Date(vendor.submissionDate).toISOString().split('T')[0]
       : 'N/A';
 
     return `
       <div class="vendor-card-mobile" data-vendor-id="${vendor.id}">
-        <div class="d-flex justify-content-between align-items-start mb-2">
+        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
           <div>
-            <div class="fw-bold text-dark fs-6">${vendor.name}</div>
-            <div class="text-muted small">${vendor.id} • ${vendor.category}</div>
+            <div class="fw-semibold text-dark">${vendor.name}</div>
+            <div class="text-muted small tv-mono" style="font-size: 0.76rem;">${vendor.id} · ${vendor.category}</div>
           </div>
           <div>${statusPill}</div>
         </div>
 
         <div class="card-field-row">
-          <span class="card-field-label">Risk Rating:</span>
+          <span class="card-field-label">Risk Rating</span>
           <span>${tierPill}</span>
         </div>
 
         <div class="card-field-row">
-          <span class="card-field-label">Submission Date:</span>
-          <span class="small text-muted"><i class="bi bi-calendar3 me-1"></i>${subDate}</span>
+          <span class="card-field-label">Submission Date</span>
+          <span class="small text-muted tv-mono">${subDate}</span>
         </div>
 
         <div class="card-field-row">
-          <span class="card-field-label">Doc Expiration:</span>
-          <span class="small fw-medium">${expInfo.text}</span>
+          <span class="card-field-label">Doc Expiration</span>
+          <span class="small fw-medium tv-mono">${expInfo.text}</span>
         </div>
 
         <div class="card-field-row">
-          <span class="card-field-label">Contact Email:</span>
-          <span class="small text-muted">${vendor.email || 'N/A'}</span>
+          <span class="card-field-label">Contact Email</span>
+          <span class="small text-muted text-truncate" style="max-width: 190px;">${vendor.email || 'N/A'}</span>
         </div>
 
         <div class="mt-3 d-flex gap-2">
-          <button type="button" 
-                  class="btn btn-portal-primary btn-sm flex-grow-1 btn-review-vendor" 
-                  data-action="review" 
+          <button type="button"
+                  class="btn btn-portal-primary btn-sm flex-grow-1 btn-review-vendor"
+                  data-action="review"
                   data-vendor-id="${vendor.id}">
-            <i class="bi bi-file-earmark-check me-1"></i> Review Dossier
+            Review Dossier
           </button>
-          <button type="button" 
-                  class="btn btn-outline-primary btn-sm btn-export-single-vendor" 
-                  data-action="export-single" 
+          <button type="button"
+                  class="btn btn-outline-secondary btn-sm btn-export-single-vendor"
+                  data-action="export-single"
                   data-vendor-id="${vendor.id}"
+                  aria-label="Export Dossier (PDF)"
                   title="Export Dossier (PDF)">
-            <i class="bi bi-file-earmark-pdf"></i>
+            <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>
           </button>
-          <button type="button" 
-                  class="btn btn-outline-secondary btn-sm btn-audit-vendor" 
-                  data-action="audit" 
-                  data-vendor-id="${vendor.id}">
-            <i class="bi bi-clock-history"></i>
+          <button type="button"
+                  class="btn btn-outline-secondary btn-sm btn-audit-vendor"
+                  data-action="audit"
+                  data-vendor-id="${vendor.id}"
+                  aria-label="View Audit Trail">
+            <i class="bi bi-clock-history" aria-hidden="true"></i>
           </button>
         </div>
       </div>
@@ -1820,28 +1827,28 @@
     switch (status) {
       case 'Compliant':
       case 'Approved':
-        return '<span class="status-badge status-badge-approved"><i class="bi bi-check-circle-fill"></i> Approved</span>';
+        return '<span class="status-badge status-badge-approved"><i class="bi bi-check-circle-fill" aria-hidden="true"></i> Approved</span>';
       case 'Pending Review':
       case 'Under Review':
       case 'Pending':
-        return '<span class="status-badge status-badge-pending"><i class="bi bi-hourglass-split"></i> Pending Review</span>';
+        return '<span class="status-badge status-badge-pending"><i class="bi bi-hourglass-split" aria-hidden="true"></i> Pending Review</span>';
       case 'Blocked':
       case 'Expired':
       case 'Action Required':
       default:
-        return '<span class="status-badge status-badge-blocked"><i class="bi bi-shield-x"></i> Blocked</span>';
+        return '<span class="status-badge status-badge-blocked"><i class="bi bi-shield-x" aria-hidden="true"></i> Blocked</span>';
     }
   }
 
   function renderTierBadgeHtml(tier) {
     switch (tier) {
       case 'Tier 1':
-        return '<span class="tier-badge tier-badge-1"><i class="bi bi-exclamation-triangle-fill"></i> Tier 1 - High Risk</span>';
+        return '<span class="tier-badge tier-badge-1"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i> Tier 1 · High</span>';
       case 'Tier 2':
-        return '<span class="tier-badge tier-badge-2"><i class="bi bi-shield-exclamation"></i> Tier 2 - Medium</span>';
+        return '<span class="tier-badge tier-badge-2">Tier 2 · Medium</span>';
       case 'Tier 3':
       default:
-        return '<span class="tier-badge tier-badge-3"><i class="bi bi-shield-check"></i> Tier 3 - Low</span>';
+        return '<span class="tier-badge tier-badge-3">Tier 3 · Low</span>';
     }
   }
 
@@ -2069,20 +2076,20 @@
 
           const currentImportance = doc.importance || 'Medium';
           const importanceBadge = currentImportance === 'High'
-            ? '<span class="badge bg-danger text-white"><i class="bi bi-flag-fill me-1"></i>High Priority (≤30d)</span>'
-            : '<span class="badge bg-primary text-white"><i class="bi bi-flag me-1"></i>Medium Priority (≤15d)</span>';
+            ? '<span class="tier-badge tier-badge-1">High Priority (&le;30d)</span>'
+            : '<span class="tier-badge tier-badge-2">Medium Priority (&le;15d)</span>';
 
           html += `
-            <div class="border rounded p-3 mb-3 bg-light shadow-sm" id="reviewDocRow_${docKey}">
+            <div class="border rounded-3 p-3 mb-3 bg-white" style="border-color: var(--tv-border-strong) !important;" id="reviewDocRow_${docKey}">
               <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-2 mb-2">
                 <div class="d-flex align-items-start gap-2">
-                  <i class="bi bi-file-earmark-pdf-fill text-danger fs-3 flex-shrink-0 mt-1"></i>
+                  <i class="bi bi-file-earmark-pdf text-dark fs-4 flex-shrink-0 mt-1" aria-hidden="true"></i>
                   <div>
-                    <div class="fw-bold text-dark fs-6">${doc.docName || doc.docTitle || 'Compliance File'}</div>
-                    <div class="text-muted small">
-                      Size: ${doc.size || 'Quota-Safe Stub'} • Expiration: <strong class="${isExpired ? 'text-danger' : 'text-dark'}">${doc.expDate || 'N/A'}</strong>
+                    <div class="fw-semibold text-dark">${doc.docName || doc.docTitle || 'Compliance File'}</div>
+                    <div class="text-muted small tv-mono" style="font-size: 0.78rem;">
+                      ${doc.size || 'Quota-Safe Stub'} · Expires <strong class="${isExpired ? 'text-danger' : 'text-dark'}">${doc.expDate || 'N/A'}</strong>
                     </div>
-                    ${doc.revisionReason ? `<div class="text-danger small mt-1"><i class="bi bi-exclamation-triangle-fill me-1"></i><strong>Revision Feedback:</strong> ${doc.revisionReason}</div>` : ''}
+                    ${doc.revisionReason ? `<div class="text-danger small mt-1"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i><strong>Revision Feedback:</strong> ${doc.revisionReason}</div>` : ''}
                   </div>
                 </div>
 
@@ -2090,64 +2097,64 @@
                   <span id="docImpBadge_${docKey}">${importanceBadge}</span>
                   ${validityBadge}
                   <span class="doc-status-slot" id="docStatusSlot_${docKey}">${docStatusBadge}</span>
-                  <button type="button" 
-                          class="btn btn-outline-secondary btn-sm btn-view-doc" 
-                          data-doc-name="${doc.docName || doc.docTitle}" 
+                  <button type="button"
+                          class="btn btn-outline-secondary btn-sm btn-view-doc"
+                          data-doc-name="${doc.docName || doc.docTitle}"
                           data-doc-exp="${doc.expDate || 'N/A'}"
                           data-vendor="${vendor.name}"
                           title="Preview Certified Document">
-                    <i class="bi bi-eye me-1"></i> Preview
+                    <i class="bi bi-eye me-1" aria-hidden="true"></i> Preview
                   </button>
                 </div>
               </div>
 
               <!-- Stage 4: Granular Post-Approval Metadata & 3-State Action Toolbar -->
-              <div class="p-2 bg-white border rounded mt-2">
+              <div class="p-3 rounded-2 border mt-2" style="background-color: var(--tv-bg); border-color: var(--tv-border) !important;">
                 <div class="row g-2 align-items-end">
-                  <div class="col-md-4">
-                    <label class="form-label small fw-semibold text-secondary mb-1" for="docExpInput_${docKey}">
-                      Post-Approval Expiry Date <span class="text-danger">*</span>
+                  <div class="col-sm-6 col-md-3">
+                    <label class="form-label small fw-medium mb-1" for="docExpInput_${docKey}">
+                      Post-Approval Expiry <span class="text-danger">*</span>
                     </label>
-                    <input type="date" 
-                           class="form-control form-control-sm doc-post-exp-input" 
-                           id="docExpInput_${docKey}" 
+                    <input type="date"
+                           class="form-control form-control-sm doc-post-exp-input"
+                           id="docExpInput_${docKey}"
                            value="${doc.expDate || ''}">
                   </div>
-                  <div class="col-md-4">
-                    <label class="form-label small fw-semibold text-secondary mb-1" for="docImpSelect_${docKey}">
-                      Importance Level (Horizon Alert)
+                  <div class="col-sm-6 col-md-4">
+                    <label class="form-label small fw-medium mb-1" for="docImpSelect_${docKey}">
+                      Importance Level
                     </label>
                     <select class="form-select form-select-sm doc-post-imp-select" id="docImpSelect_${docKey}">
-                      <option value="High" ${currentImportance === 'High' ? 'selected' : ''}>High Priority (≤ 30d alert)</option>
-                      <option value="Medium" ${currentImportance !== 'High' ? 'selected' : ''}>Medium Priority (≤ 15d alert)</option>
+                      <option value="High" ${currentImportance === 'High' ? 'selected' : ''}>High Priority (&le; 30d alert)</option>
+                      <option value="Medium" ${currentImportance !== 'High' ? 'selected' : ''}>Medium Priority (&le; 15d alert)</option>
                     </select>
                   </div>
-                  <div class="col-md-4">
+                  <div class="col-md-5">
                     <div class="btn-group btn-group-sm w-100" role="group">
-                      <button type="button" 
-                              class="btn btn-outline-success btn-doc-accept" 
+                      <button type="button"
+                              class="btn btn-outline-success btn-doc-accept text-nowrap"
                               data-doc-id="${docKey}"
                               title="Approve document and persist post-approval metadata">
-                        <i class="bi bi-check-lg me-1"></i> Approve
+                        Approve
                       </button>
-                      <button type="button" 
-                              class="btn btn-outline-warning text-dark btn-doc-pending" 
+                      <button type="button"
+                              class="btn btn-outline-secondary btn-doc-pending text-nowrap"
                               data-doc-id="${docKey}"
                               title="Keep document in pending review">
-                        <i class="bi bi-clock-history"></i> Pending
+                        Pending
                       </button>
-                      <button type="button" 
-                              class="btn btn-outline-danger btn-doc-revision" 
+                      <button type="button"
+                              class="btn btn-outline-danger btn-doc-revision text-nowrap"
                               data-doc-id="${docKey}"
                               title="Request re-upload with mandatory justification">
-                        <i class="bi bi-arrow-repeat me-1"></i> Re-upload
+                        Re-upload
                       </button>
                     </div>
                   </div>
                 </div>
-                <div class="mt-2 pt-2 border-top d-none" id="docRevForm_${docKey}">
-                  <label class="form-label small fw-semibold text-danger mb-1" for="docRevReasonInput_${docKey}">
-                    Mandatory Revision / Re-upload Reason <span class="text-danger">*</span>
+                <div class="mt-2 pt-2 border-top d-none" style="border-color: var(--tv-border) !important;" id="docRevForm_${docKey}">
+                  <label class="form-label small fw-medium text-danger mb-1" for="docRevReasonInput_${docKey}">
+                    Mandatory Revision Reason <span class="text-danger">*</span>
                   </label>
                   <div class="input-group input-group-sm">
                     <input type="text" class="form-control" id="docRevReasonInput_${docKey}" placeholder="Specify missing signature, blurry scan, or expired coverage...">
@@ -2205,8 +2212,8 @@
             const impBadge = document.getElementById(`docImpBadge_${dId}`);
             if (impBadge) {
               impBadge.innerHTML = newImportance === 'High'
-                ? '<span class="badge bg-danger text-white"><i class="bi bi-flag-fill me-1"></i>High Priority (≤30d)</span>'
-                : '<span class="badge bg-primary text-white"><i class="bi bi-flag me-1"></i>Medium Priority (≤15d)</span>';
+                ? '<span class="tier-badge tier-badge-1">High Priority (&le;30d)</span>'
+                : '<span class="tier-badge tier-badge-2">Medium Priority (&le;15d)</span>';
             }
 
             showSuccessToast(`Certification "${doc.docName}" approved with ${newImportance} Priority (Expires: ${newExpDate || 'N/A'}).`, 'Post-Approval Metadata Saved');
@@ -2619,9 +2626,9 @@
       return;
     }
 
-    Chart.defaults.font.family = "'Inter', -apple-system, BlinkMacSystemFont, sans-serif";
+    Chart.defaults.font.family = "'Geist', -apple-system, BlinkMacSystemFont, sans-serif";
     Chart.defaults.font.size = 12;
-    Chart.defaults.color = '#64748B';
+    Chart.defaults.color = '#666670';
 
     initStatusDoughnutChart();
     initRiskTierBarChart();
@@ -2642,29 +2649,34 @@
         labels: ['Approved / Compliant', 'Pending Review', 'Blocked / Action Required'],
         datasets: [{
           data: [0, 0, 0],
-          backgroundColor: ['#198754', '#FFC107', '#DC3545'],
+          backgroundColor: ['#15803D', '#D97706', '#B91C1C'],
           borderColor: '#FFFFFF',
           borderWidth: 2,
-          hoverOffset: 6
+          hoverOffset: 4
         }]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        cutout: '72%',
+        animation: { duration: 200 },
+        transitions: { resize: { animation: { duration: 0 } } },
+        cutout: '76%',
         plugins: {
           legend: {
             position: 'bottom',
             labels: {
-              boxWidth: 12,
+              boxWidth: 8,
+              boxHeight: 8,
               padding: 16,
               usePointStyle: true,
-              font: { weight: '500' }
+              pointStyle: 'circle',
+              color: '#52525B',
+              font: { weight: '500', size: 12 }
             }
           },
           tooltip: {
-            backgroundColor: '#0A2540',
-            titleFont: { weight: 'bold' },
+            backgroundColor: '#111113',
+            titleFont: { weight: '600' },
             padding: 10,
             cornerRadius: 6
           }
@@ -2686,51 +2698,59 @@
       type: 'bar',
       data: {
         labels: [
-          'Tier 1 (High)', 
-          'Tier 2 (Med)', 
-          'Tier 3 (Low)', 
-          'Logistics', 
-          'IT & Cloud', 
-          'Manufacturing', 
+          'Tier 1 (High)',
+          'Tier 2 (Med)',
+          'Tier 3 (Low)',
+          'Logistics',
+          'IT & Cloud',
+          'Manufacturing',
           'Consulting'
         ],
         datasets: [{
           label: 'Registered Vendors',
           data: [0, 0, 0, 0, 0, 0, 0],
           backgroundColor: [
-            'rgba(220, 53, 69, 0.88)',   // Tier 1: Red
-            'rgba(255, 193, 7, 0.88)',   // Tier 2: Amber
-            'rgba(25, 135, 84, 0.88)',   // Tier 3: Green
-            'rgba(10, 37, 64, 0.88)',    // Logistics: Deep Navy
-            'rgba(13, 46, 92, 0.88)',    // IT & Cloud: Navy Light
-            'rgba(100, 116, 139, 0.88)', // Manufacturing: Slate
-            'rgba(2, 132, 199, 0.88)'    // Consulting: Sky
+            '#B91C1C', // Tier 1: Muted Crimson (Critical signal only)
+            '#71717A', // Tier 2: Zinc 500
+            '#A1A1AA', // Tier 3: Zinc 400
+            '#111113', // Logistics: Obsidian Ink
+            '#27272A', // IT & Cloud: Zinc 800
+            '#3F3F46', // Manufacturing: Zinc 700
+            '#52525B'  // Consulting: Zinc 600
           ],
-          borderRadius: 6,
-          maxBarThickness: 34
+          borderRadius: 4,
+          maxBarThickness: 30
         }]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        animation: { duration: 200 },
+        transitions: { resize: { animation: { duration: 0 } } },
         scales: {
           y: {
             beginAtZero: true,
             ticks: {
               stepSize: 2,
-              color: '#64748B'
+              color: '#666670'
             },
             grid: {
-              color: '#F1F5F9'
+              color: '#EFEFF1'
+            },
+            border: {
+              display: false
             }
           },
           x: {
             ticks: {
-              color: '#64748B',
+              color: '#52525B',
               font: { size: 11 }
             },
             grid: {
               display: false
+            },
+            border: {
+              color: '#E4E4E7'
             }
           }
         },
@@ -2739,7 +2759,7 @@
             display: false
           },
           tooltip: {
-            backgroundColor: '#0A2540',
+            backgroundColor: '#111113',
             padding: 10,
             cornerRadius: 6,
             callbacks: {
@@ -3508,14 +3528,14 @@
     const toastDelay = parseInt(settings.toastDelayMs || 4500, 10);
 
     const toastHtml = `
-      <div id="${toastId}" class="toast portal-toast ${borderClass} bg-white mb-2 shadow-lg" role="alert" aria-live="assertive" aria-atomic="true" data-bs-delay="${toastDelay}">
+      <div id="${toastId}" class="toast portal-toast ${borderClass} bg-white mb-2" role="alert" aria-live="assertive" aria-atomic="true" data-bs-delay="${toastDelay}">
         <div class="toast-header bg-white border-bottom-0 pb-1 pt-2">
-          <i class="bi ${iconClass} me-2 fs-6"></i>
-          <strong class="me-auto text-dark" style="font-size:0.875rem;">${title}</strong>
-          <small class="text-muted">Just now</small>
+          <i class="bi ${iconClass} me-2 fs-6" aria-hidden="true"></i>
+          <strong class="me-auto text-dark" style="font-size:0.86rem;">${title}</strong>
+          <small class="text-muted tv-mono" style="font-size:0.72rem;">Now</small>
           <button type="button" class="btn-close ms-2" data-bs-dismiss="toast" aria-label="Close"></button>
         </div>
-        <div class="toast-body pt-1 pb-2 text-secondary" style="font-size:0.85rem;">
+        <div class="toast-body pt-1 pb-2 text-secondary" style="font-size:0.84rem;">
           ${message}
         </div>
       </div>
