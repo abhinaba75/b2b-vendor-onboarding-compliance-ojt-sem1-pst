@@ -1449,35 +1449,45 @@
 
   function bindSortableHeaders() {
     const headers = document.querySelectorAll('.table-portal th.sortable');
+    const triggerSort = (th) => {
+      const field = th.getAttribute('data-sort');
+      if (!field) return;
+
+      if (state.table.sortField === field) {
+        state.table.sortDirection = state.table.sortDirection === 'asc' ? 'desc' : 'asc';
+      } else {
+        state.table.sortField = field;
+        state.table.sortDirection = 'asc';
+      }
+
+      headers.forEach(h => {
+        h.setAttribute('aria-sort', 'none');
+        const icon = h.querySelector('i');
+        if (icon) icon.className = 'bi bi-arrow-down-up text-muted ms-1 small';
+      });
+
+      th.setAttribute('aria-sort', state.table.sortDirection === 'asc' ? 'ascending' : 'descending');
+      const activeIcon = th.querySelector('i');
+      if (activeIcon) {
+        activeIcon.className = state.table.sortDirection === 'asc'
+          ? 'bi bi-sort-up text-dark ms-1 small'
+          : 'bi bi-sort-down text-dark ms-1 small';
+      }
+
+      applyFiltersAndSort();
+
+      window.dispatchEvent(new CustomEvent('vendor:sort', {
+        detail: { field: state.table.sortField, direction: state.table.sortDirection }
+      }));
+    };
+
     headers.forEach(th => {
-      th.addEventListener('click', () => {
-        const field = th.getAttribute('data-sort');
-        if (!field) return;
-
-        if (state.table.sortField === field) {
-          state.table.sortDirection = state.table.sortDirection === 'asc' ? 'desc' : 'asc';
-        } else {
-          state.table.sortField = field;
-          state.table.sortDirection = 'asc';
+      th.addEventListener('click', () => triggerSort(th));
+      th.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          triggerSort(th);
         }
-
-        headers.forEach(h => {
-          const icon = h.querySelector('i');
-          if (icon) icon.className = 'bi bi-arrow-down-up text-muted ms-1 small';
-        });
-
-        const activeIcon = th.querySelector('i');
-        if (activeIcon) {
-          activeIcon.className = state.table.sortDirection === 'asc'
-            ? 'bi bi-sort-up text-dark ms-1 small'
-            : 'bi bi-sort-down text-dark ms-1 small';
-        }
-
-        applyFiltersAndSort();
-
-        window.dispatchEvent(new CustomEvent('vendor:sort', {
-          detail: { field: state.table.sortField, direction: state.table.sortDirection }
-        }));
       });
     });
   }

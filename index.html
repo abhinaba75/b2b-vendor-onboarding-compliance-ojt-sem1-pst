@@ -589,9 +589,9 @@
                     </div>
                     <span class="badge bg-primary-subtle border">Tier 1 Authorization</span>
                   </div>
-                  <div class="table-responsive" role="region" aria-label="Admin Approval Queue Table" tabindex="0">
+                  <div class="table-responsive" role="region" aria-labelledby="saAdminQueueCaption" tabindex="0">
                     <table class="table table-portal align-middle mb-0">
-                      <caption class="visually-hidden">Operations Admin Approval Queue</caption>
+                      <caption id="saAdminQueueCaption" class="visually-hidden">Operations Admin Approval Queue</caption>
                       <thead>
                         <tr>
                           <th scope="col">Admin Candidate</th>
@@ -615,9 +615,9 @@
                     </div>
                     <span class="status-badge status-badge-approved" id="superAdminCompanyCountBadge">0 Active</span>
                   </div>
-                  <div class="table-responsive" role="region" aria-label="Registered Companies Table" tabindex="0">
+                  <div class="table-responsive" role="region" aria-labelledby="saCompaniesCaption" tabindex="0">
                     <table class="table table-portal align-middle mb-0">
-                      <caption class="visually-hidden">Approved Enterprise Companies</caption>
+                      <caption id="saCompaniesCaption" class="visually-hidden">Approved Enterprise Companies</caption>
                       <thead>
                         <tr>
                           <th scope="col">Company Name</th>
@@ -645,7 +645,7 @@
                       <i class="bi bi-person-plus me-1" aria-hidden="true"></i> Provision Junior Account
                     </button>
                   </div>
-                  <div class="portal-card-body border-bottom py-3" style="background-color: var(--tv-bg); border-color: var(--tv-border) !important;">
+                  <search class="portal-card-body border-bottom py-3" style="background-color: var(--tv-bg); border-color: var(--tv-border) !important;">
                     <div class="row g-2 align-items-center">
                       <div class="col-md-6">
                         <label for="saUsersSearch" class="visually-hidden">Search junior accounts</label>
@@ -661,10 +661,10 @@
                         </select>
                       </div>
                     </div>
-                  </div>
-                  <div class="table-responsive" role="region" aria-label="Super Admin Junior Users Table" tabindex="0">
+                  </search>
+                  <div class="table-responsive" role="region" aria-labelledby="saJuniorUsersCaption" tabindex="0">
                     <table class="table table-portal align-middle mb-0">
-                      <caption class="visually-hidden">Enterprise Junior Role Directory</caption>
+                      <caption id="saJuniorUsersCaption" class="visually-hidden">Enterprise Junior Role Directory</caption>
                       <thead>
                         <tr>
                           <th scope="col">User / Email</th>
@@ -693,13 +693,13 @@
                       <i class="bi bi-filetype-csv me-1" aria-hidden="true"></i> Export Audit CSV
                     </button>
                   </div>
-                  <div class="portal-card-body border-bottom py-3" style="background-color: var(--tv-bg); border-color: var(--tv-border) !important;">
+                  <search class="portal-card-body border-bottom py-3" style="background-color: var(--tv-bg); border-color: var(--tv-border) !important;">
                     <label for="saAuditSearch" class="visually-hidden">Filter audit events</label>
                     <input type="search" class="form-control form-control-sm" id="saAuditSearch" placeholder="Filter audit events by actor, action, or target ID...">
-                  </div>
-                  <div class="table-responsive" role="region" aria-label="System Audit Logs" tabindex="0">
+                  </search>
+                  <div class="table-responsive" role="region" aria-labelledby="saAuditLogsCaption" tabindex="0">
                     <table class="table table-portal align-middle mb-0">
-                      <caption class="visually-hidden">System Audit Logs</caption>
+                      <caption id="saAuditLogsCaption" class="visually-hidden">System Audit Logs</caption>
                       <thead>
                         <tr>
                           <th scope="col">Timestamp</th>
@@ -774,9 +774,9 @@
                     <h3 class="h6 fw-semibold text-dark mb-0">Procurement Manager Approval Queue</h3>
                     <div class="text-muted small">Authorize Procurement Leads to manage vendor onboarding policies</div>
                   </div>
-                  <div class="table-responsive" role="region" aria-label="Procurement Manager Approval Queue" tabindex="0">
+                  <div class="table-responsive" role="region" aria-labelledby="adminMgrQueueCaption" tabindex="0">
                     <table class="table table-portal align-middle mb-0">
-                      <caption class="visually-hidden">Procurement Manager Approval Queue</caption>
+                      <caption id="adminMgrQueueCaption" class="visually-hidden">Procurement Manager Approval Queue</caption>
                       <thead>
                         <tr>
                           <th scope="col">Manager Applicant</th>
@@ -796,9 +796,9 @@
                     <h3 class="h6 fw-semibold text-dark mb-0">Vendor Sign-Up Escalations</h3>
                     <div class="text-muted small">Direct approval fallback for unassigned external vendors</div>
                   </div>
-                  <div class="table-responsive" role="region" aria-label="Vendor Sign-Up Escalations" tabindex="0">
+                  <div class="table-responsive" role="region" aria-labelledby="adminVendorQueueCaption" tabindex="0">
                     <table class="table table-portal align-middle mb-0">
-                      <caption class="visually-hidden">Vendor Sign-Up Escalations</caption>
+                      <caption id="adminVendorQueueCaption" class="visually-hidden">Vendor Sign-Up Escalations</caption>
                       <thead>
                         <tr>
                           <th scope="col">Vendor Company</th>
@@ -826,7 +826,7 @@
                       <i class="bi bi-person-plus me-1" aria-hidden="true"></i> Provision Manager / Vendor
                     </button>
                   </div>
-                  <div class="portal-card-body border-bottom py-3" style="background-color: var(--tv-bg); border-color: var(--tv-border) !important;">
+                  <search class="portal-card-body border-bottom py-3" style="background-color: var(--tv-bg); border-color: var(--tv-border) !important;">
                     <div class="row g-2 align-items-center">
                       <div class="col-md-6">
                         <label for="admUsersSearch" class="visually-hidden">Search managers or vendors</label>
@@ -841,10 +841,10 @@
                         </select>
                       </div>
                     </div>
-                  </div>
-                  <div class="table-responsive" role="region" aria-label="Operations Admin Junior Directory" tabindex="0">
+                  </search>
+                  <div class="table-responsive" role="region" aria-labelledby="adminJuniorDirCaption" tabindex="0">
                     <table class="table table-portal align-middle mb-0">
-                      <caption class="visually-hidden">Operations Admin Junior Directory</caption>
+                      <caption id="adminJuniorDirCaption" class="visually-hidden">Operations Admin Junior Directory</caption>
                       <thead>
                         <tr>
                           <th scope="col">User / Email</th>
@@ -873,13 +873,13 @@
                       <i class="bi bi-filetype-csv me-1" aria-hidden="true"></i> Export Audit CSV
                     </button>
                   </div>
-                  <div class="portal-card-body border-bottom py-3" style="background-color: var(--tv-bg); border-color: var(--tv-border) !important;">
+                  <search class="portal-card-body border-bottom py-3" style="background-color: var(--tv-bg); border-color: var(--tv-border) !important;">
                     <label for="admAuditSearch" class="visually-hidden">Filter operational audit logs</label>
                     <input type="search" class="form-control form-control-sm" id="admAuditSearch" placeholder="Filter operational events by actor, action, or target ID...">
-                  </div>
-                  <div class="table-responsive" role="region" aria-label="Operational Audit Logs" tabindex="0">
+                  </search>
+                  <div class="table-responsive" role="region" aria-labelledby="adminAuditLogsCaption" tabindex="0">
                     <table class="table table-portal align-middle mb-0">
-                      <caption class="visually-hidden">Operational Audit Logs</caption>
+                      <caption id="adminAuditLogsCaption" class="visually-hidden">Operational Audit Logs</caption>
                       <thead>
                         <tr>
                           <th scope="col">Timestamp</th>
@@ -1305,7 +1305,7 @@
                     </div>
 
                     <!-- Criteria Toolbar -->
-                    <div class="d-block mt-3 pt-3 border-top" style="border-color: var(--tv-border) !important;">
+                    <search class="d-block mt-3 pt-3 border-top" style="border-color: var(--tv-border) !important;">
                       <div class="row g-2">
                         <div class="col-12 col-lg-4">
                           <label for="vendorSearchInput" class="visually-hidden">Search Vendors</label>
@@ -1372,13 +1372,13 @@
                           <button type="button" class="btn btn-portal-secondary" data-expiring-filter="90">Expiring &lt; 90d</button>
                         </div>
                       </div>
-                    </div>
+                    </search>
                   </div>
 
                   <!-- DESKTOP TABLE (>= 768px) -->
-                  <div class="table-responsive" role="region" aria-label="Vendor Directory Table" tabindex="0">
+                  <div class="table-responsive" role="region" aria-labelledby="vendorRegisterCaption" tabindex="0">
                     <table class="table table-portal align-middle d-none d-md-table">
-                      <caption class="visually-hidden">Master Vendor Compliance Register</caption>
+                      <caption id="vendorRegisterCaption" class="visually-hidden">Master Vendor Compliance Register</caption>
                       <thead>
                         <tr>
                           <th class="sortable" data-sort="name" scope="col" tabindex="0" aria-sort="ascending" aria-label="Sort by Company Name">
@@ -1439,9 +1439,9 @@
                     </div>
                     <span class="badge bg-primary-subtle border">Stage 2 Authorization</span>
                   </div>
-                  <div class="table-responsive" role="region" aria-label="Vendor Approval Queue" tabindex="0">
+                  <div class="table-responsive" role="region" aria-labelledby="mgrVendorQueueCaption" tabindex="0">
                     <table class="table table-portal align-middle mb-0">
-                      <caption class="visually-hidden">Vendor Sign-Up Approvals</caption>
+                      <caption id="mgrVendorQueueCaption" class="visually-hidden">Vendor Sign-Up Approvals</caption>
                       <thead>
                         <tr>
                           <th scope="col">Vendor Organization</th>
@@ -1466,13 +1466,13 @@
                       <i class="bi bi-person-plus me-1" aria-hidden="true"></i> Add Vendor Account
                     </button>
                   </div>
-                  <div class="portal-card-body border-bottom py-3" style="background-color: var(--tv-bg); border-color: var(--tv-border) !important;">
+                  <search class="portal-card-body border-bottom py-3" style="background-color: var(--tv-bg); border-color: var(--tv-border) !important;">
                     <label for="mgrVendorUsersSearch" class="visually-hidden">Search managed vendor accounts</label>
                     <input type="search" class="form-control form-control-sm" id="mgrVendorUsersSearch" placeholder="Search managed vendor accounts by name, email, or organization...">
-                  </div>
-                  <div class="table-responsive" role="region" aria-label="Managed Vendor Accounts Table" tabindex="0">
+                  </search>
+                  <div class="table-responsive" role="region" aria-labelledby="mgrVendorsManagedCaption" tabindex="0">
                     <table class="table table-portal align-middle mb-0">
-                      <caption class="visually-hidden">Managed Vendor Accounts</caption>
+                      <caption id="mgrVendorsManagedCaption" class="visually-hidden">Managed Vendor Accounts</caption>
                       <thead>
                         <tr>
                           <th scope="col">Vendor / Email</th>
