@@ -72,6 +72,9 @@
      * @param {object|null} user 
      */
     routeBasedOnAuth(user) {
+      if (window.PortalUI && typeof window.PortalUI.clearPendingToasts === 'function') {
+        window.PortalUI.clearPendingToasts();
+      }
       const viewAuth = document.getElementById('view-auth');
       const viewPending = document.getElementById('view-pending');
       const viewSuperAdmin = document.getElementById('view-superadmin');
@@ -580,6 +583,7 @@
           if (icon) {
             icon.className = isPassword ? 'bi bi-eye-slash' : 'bi bi-eye';
           }
+          toggleBtn.setAttribute('aria-pressed', isPassword ? 'true' : 'false');
           toggleBtn.setAttribute('aria-label', isPassword ? 'Hide password' : 'Show password');
         });
       });
@@ -1613,12 +1617,19 @@
                 <input class="form-check-input mt-0 custom-doc-mandatory-check" type="checkbox" checked title="Is Mandatory?" aria-label="Mandatory document">
                 <span class="ms-1 small">Mandatory</span>
               </div>
-              <button class="btn btn-outline-danger" type="button" onclick="document.getElementById('${rowId}').remove()" aria-label="Remove document requirement">
+              <button class="btn btn-outline-danger btn-remove-custom-doc" type="button" data-remove-row="${rowId}" aria-label="Remove document requirement">
                 <i class="bi bi-trash" aria-hidden="true"></i>
               </button>
             </div>
           `;
           customDocList.insertAdjacentHTML('beforeend', rowHtml);
+        });
+
+        customDocList.addEventListener('click', (e) => {
+          const removeBtn = e.target.closest('.btn-remove-custom-doc');
+          if (!removeBtn) return;
+          const rowId = removeBtn.getAttribute('data-remove-row');
+          if (rowId) document.getElementById(rowId)?.remove();
         });
       }
 
