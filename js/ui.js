@@ -2669,7 +2669,11 @@
         responsive: true,
         maintainAspectRatio: false,
         animation: { duration: 200 },
-        transitions: { resize: { animation: { duration: 0 } } },
+        transitions: {
+          resize: { animation: { duration: 0 } },
+          attach: { animation: { duration: 0 } },
+          show: { animation: { duration: 0 } }
+        },
         cutout: '76%',
         plugins: {
           legend: {
@@ -2736,7 +2740,11 @@
         responsive: true,
         maintainAspectRatio: false,
         animation: { duration: 200 },
-        transitions: { resize: { animation: { duration: 0 } } },
+        transitions: {
+          resize: { animation: { duration: 0 } },
+          attach: { animation: { duration: 0 } },
+          show: { animation: { duration: 0 } }
+        },
         scales: {
           y: {
             beginAtZero: true,
@@ -3177,8 +3185,21 @@
    * Staggers notifications so toasts cascade sequentially.
    * @param {boolean} [force=false] 
    */
+  let expirationToastTimers = [];
+
+  function clearPendingToasts() {
+    expirationToastTimers.forEach(t => clearTimeout(t));
+    expirationToastTimers = [];
+    const container = document.getElementById('portalToastContainer');
+    if (container) container.innerHTML = '';
+  }
+
   function runAutomatedExpirationAlertScanner(force = false) {
     if (!window.LocalDB) return;
+    const activeUser = window.PortalAuth && typeof window.PortalAuth.getCurrentUser === 'function'
+      ? window.PortalAuth.getCurrentUser()
+      : null;
+    if (activeUser && activeUser.role !== 'manager') return;
 
     const settings = typeof window.LocalDB.getSystemSettings === 'function'
       ? window.LocalDB.getSystemSettings()
@@ -3242,11 +3263,18 @@
 
     if (alerts.length > 0) {
       console.log(`🚨 Automated Expiration Alert Engine: Found ${alerts.length} urgent document horizons.`);
-      // Stagger alerts sequentially
+      expirationToastTimers.forEach(t => clearTimeout(t));
+      expirationToastTimers = [];
+      // Stagger alerts sequentially, verifying user is still on Manager workspace
       alerts.forEach((alertItem, idx) => {
-        setTimeout(() => {
+        const timerId = setTimeout(() => {
+          const curUser = window.PortalAuth && typeof window.PortalAuth.getCurrentUser === 'function'
+            ? window.PortalAuth.getCurrentUser()
+            : null;
+          if (curUser && curUser.role !== 'manager') return;
           showToast(alertItem.message, alertItem.type, alertItem.title);
         }, idx * 1000);
+        expirationToastTimers.push(timerId);
       });
     }
   }
@@ -3632,6 +3660,7 @@
   window.PortalUI.showToast = showToast;
   window.PortalUI.showSuccessToast = showSuccessToast;
   window.PortalUI.showErrorToast = showErrorToast;
+  window.PortalUI.clearPendingToasts = clearPendingToasts;
   window.PortalUI.openReviewModal = openReviewModal;
   window.PortalUI.closeReviewModal = closeReviewModal;
   window.PortalUI.openAuditModal = openAuditModal;
