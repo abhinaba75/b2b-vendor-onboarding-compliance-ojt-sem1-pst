@@ -69,6 +69,9 @@
   // Chart Instances
   let statusChartInstance = null;
   let riskChartInstance = null;
+  let categoryChartInstance = null;
+  let chartResizeObserver = null;
+  let lastChartData = null;
   let currentReviewVendor = null;
 
   function getScopedCompanyId() {
@@ -142,8 +145,7 @@
     if (viewManager) viewManager.classList.toggle('d-none', targetView !== 'manager');
 
     if (targetView === 'manager') {
-      if (statusChartInstance) statusChartInstance.resize();
-      if (riskChartInstance) riskChartInstance.resize();
+      refreshChartSizing();
     }
 
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -821,12 +823,15 @@
 
     const percentage = Math.min(100, Math.round(points));
 
+    // 100% describes readiness, not position: the dossier is not submitted yet
+    const progressLabel = percentage === 100 ? 'Ready to submit' : `${percentage}% Completed`;
+
     progressBar.style.width = `${percentage}%`;
-    progressBar.textContent = `${percentage}% Completed`;
+    progressBar.textContent = progressLabel;
     progressBar.setAttribute('aria-valuenow', percentage);
 
     if (progressPercentLabel) {
-      progressPercentLabel.textContent = `${percentage}% Completed`;
+      progressPercentLabel.textContent = progressLabel;
     }
 
     if (percentage === 100) {
@@ -2630,6 +2635,36 @@
    * 1. <canvas id="complianceStatusChart"></canvas>: Doughnut chart
    * 2. <canvas id="riskTierChart"></canvas>: Bar chart for Vendors by Risk Tier & Category
    */
+  /*
+   * Centre total for the compliance doughnut, drawn with the chart's own
+   * canvas context so no extra Chart.js plugin dependency is required.
+   */
+  const doughnutCenterTotalPlugin = {
+    id: 'doughnutCenterTotal',
+    afterDraw(chart) {
+      const meta = chart.getDatasetMeta(0);
+      if (!meta || !meta.data || meta.data.length === 0) return;
+
+      const { ctx, chartArea } = chart;
+      if (!ctx || !chartArea) return;
+
+      const total = (chart.data.datasets[0].data || []).reduce((sum, value) => sum + (Number(value) || 0), 0);
+      const centerX = (chartArea.left + chartArea.right) / 2;
+      const centerY = (chartArea.top + chartArea.bottom) / 2;
+
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#111113';
+      ctx.font = '600 26px "Geist", -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.fillText(String(total), centerX, centerY - 8);
+      ctx.fillStyle = '#666670';
+      ctx.font = '500 10px "Geist", -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.fillText('TOTAL VENDORS', centerX, centerY + 15);
+      ctx.restore();
+    }
+  };
+
   function initCharts() {
     if (typeof Chart === 'undefined') {
       console.warn('Chart.js library not loaded. Skipping chart initialization.');
@@ -2642,6 +2677,16 @@
 
     initStatusDoughnutChart();
     initRiskTierBarChart();
+    initCategoryBarChart();
+
+    const chartContainer = document.getElementById('managerAnalyticsSection');
+    if (chartContainer && typeof ResizeObserver !== 'undefined' && !chartResizeObserver) {
+      chartResizeObserver = new ResizeObserver(entries => {
+        if (!entries.some(entry => entry.contentRect.width > 0)) return;
+        refreshChartSizing();
+      });
+      chartResizeObserver.observe(chartContainer);
+    }
   }
 
   function initStatusDoughnutChart() {
@@ -2665,6 +2710,7 @@
           hoverOffset: 4
         }]
       },
+      plugins: [doughnutCenterTotalPlugin],
       options: {
         responsive: true,
         maintainAspectRatio: false,
@@ -2699,6 +2745,62 @@
     });
   }
 
+  function buildDistributionBarOptions() {
+    return {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 200 },
+      transitions: {
+        resize: { animation: { duration: 0 } },
+        attach: { animation: { duration: 0 } },
+        show: { animation: { duration: 0 } }
+      },
+      scales: {
+        y: {
+          beginAtZero: true,
+          ticks: {
+            precision: 0,
+            color: '#666670'
+          },
+          grid: {
+            color: '#EFEFF1'
+          },
+          border: {
+            display: false
+          }
+        },
+        x: {
+          ticks: {
+            color: '#52525B',
+            font: { size: 11 }
+          },
+          grid: {
+            display: false
+          },
+          border: {
+            color: '#E4E4E7'
+          }
+        }
+      },
+      plugins: {
+        legend: {
+          display: false
+        },
+        tooltip: {
+          backgroundColor: '#111113',
+          padding: 10,
+          cornerRadius: 6,
+          callbacks: {
+            label: function (context) {
+              return ` ${context.parsed.y} Vendors`;
+            }
+          }
+        }
+      }
+    };
+  }
+
+  // Risk tier is one dimension: red is reserved for the high-risk tier
   function initRiskTierBarChart() {
     const canvas = document.getElementById('riskTierChart');
     if (!canvas) return;
@@ -2707,97 +2809,72 @@
       riskChartInstance.destroy();
     }
 
-    const ctx = canvas.getContext('2d');
-    riskChartInstance = new Chart(ctx, {
+    riskChartInstance = new Chart(canvas.getContext('2d'), {
       type: 'bar',
       data: {
-        labels: [
-          'Tier 1 (High)',
-          'Tier 2 (Med)',
-          'Tier 3 (Low)',
-          'Logistics',
-          'IT & Cloud',
-          'Manufacturing',
-          'Consulting'
-        ],
+        labels: ['Tier 1 · High', 'Tier 2 · Medium', 'Tier 3 · Low'],
         datasets: [{
           label: 'Registered Vendors',
-          data: [0, 0, 0, 0, 0, 0, 0],
-          backgroundColor: [
-            '#B91C1C', // Tier 1: Muted Crimson (Critical signal only)
-            '#71717A', // Tier 2: Zinc 500
-            '#A1A1AA', // Tier 3: Zinc 400
-            '#111113', // Logistics: Obsidian Ink
-            '#27272A', // IT & Cloud: Zinc 800
-            '#3F3F46', // Manufacturing: Zinc 700
-            '#52525B'  // Consulting: Zinc 600
-          ],
+          data: [0, 0, 0],
+          backgroundColor: ['#B91C1C', '#B45309', '#52525B'],
           borderRadius: 4,
-          maxBarThickness: 30
+          maxBarThickness: 40
         }]
       },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        animation: { duration: 200 },
-        transitions: {
-          resize: { animation: { duration: 0 } },
-          attach: { animation: { duration: 0 } },
-          show: { animation: { duration: 0 } }
-        },
-        scales: {
-          y: {
-            beginAtZero: true,
-            ticks: {
-              stepSize: 2,
-              color: '#666670'
-            },
-            grid: {
-              color: '#EFEFF1'
-            },
-            border: {
-              display: false
-            }
-          },
-          x: {
-            ticks: {
-              color: '#52525B',
-              font: { size: 11 }
-            },
-            grid: {
-              display: false
-            },
-            border: {
-              color: '#E4E4E7'
-            }
-          }
-        },
-        plugins: {
-          legend: {
-            display: false
-          },
-          tooltip: {
-            backgroundColor: '#111113',
-            padding: 10,
-            cornerRadius: 6,
-            callbacks: {
-              label: function (context) {
-                return ` ${context.parsed.y} Active Vendors`;
-              }
-            }
-          }
-        }
-      }
+      options: buildDistributionBarOptions()
+    });
+  }
+
+  // Category mix is its own dimension, rendered in a single neutral tone
+  function initCategoryBarChart() {
+    const canvas = document.getElementById('categoryChart');
+    if (!canvas) return;
+
+    if (categoryChartInstance) {
+      categoryChartInstance.destroy();
+    }
+
+    categoryChartInstance = new Chart(canvas.getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels: ['Logistics', 'IT & Cloud', 'Manufacturing', 'Consulting'],
+        datasets: [{
+          label: 'Registered Vendors',
+          data: [0, 0, 0, 0],
+          backgroundColor: '#27272A',
+          borderRadius: 4,
+          maxBarThickness: 40
+        }]
+      },
+      options: buildDistributionBarOptions()
     });
   }
 
   /**
    * Sample UI Rendering Function: updateCharts(chartData)
    * Primary interface hook for Abhinaba Das's .reduce() aggregated metrics
-   * @param {object} chartData { statusData: [approved, pending, blocked], riskData: [t1, t2, t3, log, it, mfg, con] }
+   * @param {object} chartData { statusData: [approved, pending, blocked], riskData: [t1, t2, t3], categoryData: [logistics, it, manufacturing, consulting] }
    */
+  function refreshChartSizing() {
+    if (statusChartInstance && statusChartInstance.width === 0) initStatusDoughnutChart();
+    else if (statusChartInstance) statusChartInstance.resize();
+
+    if (riskChartInstance && riskChartInstance.width === 0) initRiskTierBarChart();
+    else if (riskChartInstance) riskChartInstance.resize();
+
+    if (categoryChartInstance && categoryChartInstance.width === 0) initCategoryBarChart();
+    else if (categoryChartInstance) categoryChartInstance.resize();
+
+    if (lastChartData) updateCharts(lastChartData);
+  }
+
   function updateCharts(chartData) {
     if (!chartData) return;
+    lastChartData = chartData;
+
+    if (statusChartInstance && statusChartInstance.width === 0) initStatusDoughnutChart();
+    if (riskChartInstance && riskChartInstance.width === 0) initRiskTierBarChart();
+    if (categoryChartInstance && categoryChartInstance.width === 0) initCategoryBarChart();
 
     if (statusChartInstance && chartData.statusData) {
       statusChartInstance.data.datasets[0].data = chartData.statusData;
@@ -2805,8 +2882,13 @@
     }
 
     if (riskChartInstance && chartData.riskData) {
-      riskChartInstance.data.datasets[0].data = chartData.riskData;
+      riskChartInstance.data.datasets[0].data = chartData.riskData.slice(0, 3);
       riskChartInstance.update();
+    }
+
+    if (categoryChartInstance && chartData.categoryData) {
+      categoryChartInstance.data.datasets[0].data = chartData.categoryData;
+      categoryChartInstance.update();
     }
   }
 
@@ -3265,17 +3347,30 @@
       console.log(`🚨 Automated Expiration Alert Engine: Found ${alerts.length} urgent document horizons.`);
       expirationToastTimers.forEach(t => clearTimeout(t));
       expirationToastTimers = [];
-      // Stagger alerts sequentially, verifying user is still on Manager workspace
-      alerts.forEach((alertItem, idx) => {
-        const timerId = setTimeout(() => {
-          const curUser = window.PortalAuth && typeof window.PortalAuth.getCurrentUser === 'function'
-            ? window.PortalAuth.getCurrentUser()
-            : null;
-          if (curUser && curUser.role !== 'manager') return;
-          showToast(alertItem.message, alertItem.type, alertItem.title);
-        }, idx * 1000);
-        expirationToastTimers.push(timerId);
-      });
+
+      // One grouped toast instead of a staggered burst covering the workspace
+      const timerId = setTimeout(() => {
+        const curUser = window.PortalAuth && typeof window.PortalAuth.getCurrentUser === 'function'
+          ? window.PortalAuth.getCurrentUser()
+          : null;
+        if (curUser && curUser.role !== 'manager') return;
+
+        const hasExpired = alerts.some(alertItem => alertItem.type === 'danger');
+        const visibleAlerts = alerts.slice(0, 3);
+        const remaining = alerts.length - visibleAlerts.length;
+        let messageHtml = visibleAlerts.map(alertItem => `<div class="mb-1">${alertItem.message}</div>`).join('');
+        if (remaining > 0) {
+          messageHtml += `<div class="text-muted">+ ${remaining} more document horizon${remaining === 1 ? '' : 's'} in the register.</div>`;
+        }
+
+        showToast(
+          messageHtml,
+          hasExpired ? 'danger' : 'warning',
+          `${alerts.length} Compliance Alert${alerts.length === 1 ? '' : 's'}`
+        );
+      }, 1200);
+
+      expirationToastTimers.push(timerId);
     }
   }
 
@@ -3393,13 +3488,13 @@
 
     updateCharts({
       statusData: [compliant, pending, blocked],
-      riskData: [tier1, tier2, tier3, logCount, itCount, mfgCount, conCount]
+      riskData: [tier1, tier2, tier3],
+      categoryData: [logCount, itCount, mfgCount, conCount]
     });
   }
 
   function seedInitialDemoData() {
     if (window.LocalDB && typeof window.LocalDB.getVendors === 'function') {
-      // In production mode, respect the clean zero-vendor state
       if (typeof window.LocalDB.isDemoMode === 'function' && !window.LocalDB.isDemoMode()) {
         state.table.allVendors = getScopedVendors();
         setTimeout(() => {
@@ -3418,111 +3513,10 @@
       }
     }
 
-    // Guard: If in production mode, never seed fallback sample data
-    if (window.LocalDB && typeof window.LocalDB.isDemoMode === 'function' && !window.LocalDB.isDemoMode()) {
-      state.table.allVendors = [];
-      setTimeout(() => {
-        refreshUIWithVendors(state.table.allVendors);
-      }, 80);
-      return;
-    }
-
-    const initialSeedVendors = [
-      {
-        id: 'VEN-4821',
-        name: 'Apex Global Logistics Inc.',
-        dba: 'Apex Freightways',
-        category: 'Logistics / Freight',
-        ein: '12-3456789',
-        email: 'compliance@apexlogistics.com',
-        phone: '+1 (555) 234-5678',
-        address: '1420 Freight Parkway, Chicago, IL 60607',
-        status: 'Approved',
-        tier: 'Tier 3',
-        submissionDate: '2026-09-15T10:00:00.000Z',
-        docs: [
-          { docId: 'w9_form', docName: 'W9_Tax_Form_2026.pdf', size: '245.2 KB', expDate: '2027-01-01', docStatus: 'Approved' },
-          { docId: 'cert_insurance', docName: 'COI_Carrier_Liability.pdf', size: '1.2 MB', expDate: '2026-12-15', docStatus: 'Approved' },
-          { docId: 'dot_safety_rating', docName: 'DOT_Satisfactory_Rating.pdf', size: '480.0 KB', expDate: '2027-03-30', docStatus: 'Approved' }
-        ]
-      },
-      {
-        id: 'VEN-5912',
-        name: 'CloudScale Technologies LLC',
-        dba: 'CloudScale DevOps',
-        category: 'IT / Cloud Services',
-        ein: '98-7654321',
-        email: 'legal@cloudscale.io',
-        phone: '+1 (555) 876-5432',
-        address: '400 Silicon Valley Way, San Jose, CA 95113',
-        status: 'Pending Review',
-        tier: 'Tier 2',
-        submissionDate: '2026-10-18T14:30:00.000Z',
-        docs: [
-          { docId: 'w9_form', docName: 'IRS_W9_Signed.pdf', size: '310.5 KB', expDate: '2026-12-31', docStatus: 'Pending Review' },
-          { docId: 'soc2_report', docName: 'SOC2_Type2_Report_2026.pdf', size: '3.4 MB', expDate: '2026-11-20', docStatus: 'Pending Review' },
-          { docId: 'cert_insurance', docName: 'Cyber_Liability_2M.pdf', size: '1.1 MB', expDate: '2026-11-12', docStatus: 'Pending Review' }
-        ]
-      },
-      {
-        id: 'VEN-6204',
-        name: 'Vanguard Industrial Supplies',
-        dba: 'Vanguard Steel Works',
-        category: 'Manufacturing / Raw Materials',
-        ein: '45-6789123',
-        email: 'vendor-desk@vanguard-ind.com',
-        phone: '+1 (555) 456-7890',
-        address: '880 Foundry Road, Cleveland, OH 44114',
-        status: 'Blocked',
-        tier: 'Tier 1',
-        submissionDate: '2026-08-01T09:15:00.000Z',
-        docs: [
-          { docId: 'w9_form', docName: 'W9_Vanguard.pdf', size: '180.4 KB', expDate: '2026-09-01', docStatus: 'Expired' },
-          { docId: 'iso9001_cert', docName: 'ISO9001_Certificate.pdf', size: '890.1 KB', expDate: '2027-06-30', docStatus: 'Approved' },
-          { docId: 'cert_insurance', docName: 'General_Liability_COI.pdf', size: '520.3 KB', expDate: '2026-10-10', docStatus: 'Expired' }
-        ]
-      },
-      {
-        id: 'VEN-7108',
-        name: 'Stratton & Cross Consulting LLP',
-        dba: 'Stratton Cross Advisory',
-        category: 'Consulting / Professional Services',
-        ein: '33-4455667',
-        email: 'contracts@strattoncross.com',
-        phone: '+1 (555) 998-1122',
-        address: '750 Lexington Ave, New York, NY 10022',
-        status: 'Approved',
-        tier: 'Tier 3',
-        submissionDate: '2026-09-28T16:45:00.000Z',
-        docs: [
-          { docId: 'w9_form', docName: 'Stratton_W9_Signed.pdf', size: '290.0 KB', expDate: '2027-04-15', docStatus: 'Approved' },
-          { docId: 'cert_insurance', docName: 'Errors_Omissions_COI.pdf', size: '1.4 MB', expDate: '2027-02-28', docStatus: 'Approved' },
-          { docId: 'signed_nda', docName: 'Mutual_NDA_Executed.pdf', size: '640.8 KB', expDate: '2028-09-28', docStatus: 'Approved' }
-        ]
-      },
-      {
-        id: 'VEN-8349',
-        name: 'Nordic Cold Chain Solutions',
-        dba: 'Nordic Reefer Transport',
-        category: 'Logistics / Freight',
-        ein: '88-1122334',
-        email: 'operations@nordic-cold.com',
-        phone: '+1 (555) 334-9988',
-        address: '500 Polar Way, Minneapolis, MN 55401',
-        status: 'Pending Review',
-        tier: 'Tier 2',
-        submissionDate: '2026-10-21T11:20:00.000Z',
-        docs: [
-          { docId: 'w9_form', docName: 'W9_Nordic.pdf', size: '210.0 KB', expDate: '2027-01-31', docStatus: 'Pending Review' },
-          { docId: 'cert_insurance', docName: 'Cargo_Reefer_Insurance.pdf', size: '2.1 MB', expDate: '2026-11-05', docStatus: 'Pending Review' },
-          { docId: 'dot_safety_rating', docName: 'FMCSA_DOT_Rating.pdf', size: '390.4 KB', expDate: '2027-05-15', docStatus: 'Pending Review' }
-        ]
-      }
-    ];
-
+    state.table.allVendors = [];
     setTimeout(() => {
-      refreshUIWithVendors(initialSeedVendors);
-    }, 100);
+      refreshUIWithVendors(state.table.allVendors);
+    }, 80);
   }
 
   /* ==========================================================================
