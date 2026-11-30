@@ -29,10 +29,11 @@
 
     /**
      * Checks if environment is in Demo/Sandbox mode.
-     * Defaults to false (Production Mode).
+     * Defaults to true when uninitialized so evaluation & demo data are available immediately.
      */
     isDemoMode() {
-      return localStorage.getItem('tv_environment_mode') === 'demo';
+      const mode = localStorage.getItem('tv_environment_mode');
+      return mode ? mode === 'demo' : true;
     }
 
     /**
@@ -55,22 +56,101 @@
     }
 
     /**
+     * Repairs legacy pre-multi-company demo localStorage data or empty demo state.
+     */
+    repairDemoStateIfNeeded() {
+      const vendors = this.getVendors();
+      const users = this.getUsers();
+      const companies = this.getCompanies();
+
+      const hasDemoManager = users.some(u => (u.email || '').toLowerCase() === 'manager@trustvendor.com');
+      if (!hasDemoManager || (vendors.length === 0 && users.length <= 1 && companies.length === 0)) {
+        this.seedDemoState();
+        return;
+      }
+
+      let settingsDirty = false;
+      const settings = this.getSystemSettings();
+
+      if (!Array.isArray(settings.companies) || settings.companies.length === 0) {
+        settings.companies = [{
+          id: 'cmp_tv_ops',
+          name: 'TrustVendor Operations',
+          ownerAdminUid: 'usr_admin_01',
+          ownerAdminEmail: 'admin@trustvendor.com',
+          status: 'APPROVED',
+          createdAt: '2026-09-05T09:30:00.000Z',
+          approvedAt: '2026-09-05T09:30:00.000Z'
+        }];
+        settingsDirty = true;
+      }
+
+      const demoEmailsNeedingComp = new Set([
+        'admin@trustvendor.com',
+        'manager@trustvendor.com',
+        'vendor@apexlogistics.com',
+        'newvendor@cloudscale.io',
+        'vendor-desk@vanguard-ind.com',
+        'billing@strattoncross.com',
+        'sophia.manager@trustvendor.com'
+      ]);
+
+      const nextUsers = (settings.users || []).map(u => {
+        if (demoEmailsNeedingComp.has((u.email || '').toLowerCase()) && !u.companyId) {
+          settingsDirty = true;
+          return {
+            ...u,
+            companyId: 'cmp_tv_ops',
+            targetCompanyName: u.targetCompanyName || 'TrustVendor Operations'
+          };
+        }
+        return u;
+      });
+      if (settingsDirty) {
+        settings.users = nextUsers;
+      }
+
+      if (!settings.requirementSchemas || !settings.requirementSchemas.cmp_tv_ops) {
+        settings.requirementSchemas = {
+          ...(settings.requirementSchemas || {}),
+          cmp_tv_ops: this.getRequirementSchema(null)
+        };
+        settingsDirty = true;
+      }
+
+      if (settingsDirty) {
+        this.setPartition(PARTITIONS.SETTINGS, settings);
+      }
+
+      if (vendors.some(v => !v.companyId)) {
+        const nextVendors = vendors.map(v => v.companyId ? v : {
+          ...v,
+          companyId: 'cmp_tv_ops',
+          targetCompanyName: v.targetCompanyName || 'TrustVendor Operations'
+        });
+        this.saveVendors(nextVendors);
+      }
+    }
+
+    /**
      * Initializes the partitioned LocalDB storage engine.
-     * Defaults to clean production mode if uninitialized.
+     * Defaults to demo mode on first open unless user explicitly switched to production mode.
      */
     init() {
       if (this.initialized) return;
 
       const currentMode = localStorage.getItem('tv_environment_mode');
       if (!currentMode) {
-        localStorage.setItem('tv_environment_mode', 'production');
-        this.seedProductionInitialState();
+        localStorage.setItem('tv_environment_mode', 'demo');
+        this.seedDemoState();
       } else if (!localStorage.getItem(PARTITIONS.SETTINGS)) {
         if (currentMode === 'demo') {
           this.seedDemoState();
         } else {
           this.seedProductionInitialState();
         }
+      } else if (currentMode === 'demo') {
+        this.repairDemoStateIfNeeded();
       }
 
       this.initialized = true;
@@ -140,19 +220,22 @@
       const vendors = this.getVendors();
       const existingIdx = vendors.findIndex(v => v.id === vendor.id);
 
+      let savedRecord;
       if (existingIdx >= 0) {
         vendors[existingIdx] = { ...vendors[existingIdx], ...vendor, lastUpdated: new Date().toISOString() };
+        savedRecord = vendors[existingIdx];
       } else {
-        vendors.unshift({
+        savedRecord = {
           ...vendor,
           id: vendor.id || `VEN-${Math.floor(1000 + Math.random() * 9000)}`,
           submissionDate: vendor.submissionDate || new Date().toISOString(),
           lastUpdated: new Date().toISOString()
-        });
+        };
+        vendors.unshift(savedRecord);
       }
 
       this.saveVendors(vendors);
-      return vendor;
+      return savedRecord;
     }
 
     updateVendor(vendorId, updates) {
@@ -439,7 +522,7 @@
     getDefaultDeadlineDate(daysAhead = 14) {
       const d = new Date();
       d.setDate(d.getDate() + daysAhead);
-      return d.toISOString().split('T')[0];
+      return d.toLocaleDateString('en-CA');
     }
 
     /* =========================================================================
