@@ -106,18 +106,21 @@
     bindTeammateCustomEventConsumers();
     initCharts();
 
-    // Check pre-existing session role
-    const savedRole = sessionStorage.getItem('portal_user_role');
-    if (savedRole === 'vendor') {
-      selectRole('vendor', false);
-    } else if (savedRole === 'manager') {
-      selectRole('manager', false);
-    } else {
-      switchMainView('auth');
-      setInteractiveAuthRole('vendor');
+    // Check pre-existing session role only when PortalAuth isn't managing RBAC routing
+    const authActive = window.PortalAuth && typeof window.PortalAuth.isAuthenticated === 'function' && window.PortalAuth.isAuthenticated();
+    if (!authActive) {
+      const savedRole = sessionStorage.getItem('portal_user_role');
+      if (savedRole === 'vendor') {
+        selectRole('vendor', false);
+      } else if (savedRole === 'manager') {
+        selectRole('manager', false);
+      } else {
+        switchMainView('auth');
+        setInteractiveAuthRole('vendor');
+      }
     }
 
-    // Seed mock data for instant demo responsiveness
+    // Hydrate table state synchronously from LocalDB when available
     seedInitialDemoData();
   }
 
@@ -179,8 +182,9 @@
       switchMainView('manager');
       if (notify) {
         showSuccessToast('Authenticated as Procurement Governance Manager.', 'Manager Portal Active');
+        const scanTimer = setTimeout(() => runAutomatedExpirationAlertScanner(), 1200);
+        expirationToastTimers.push(scanTimer);
       }
-      setTimeout(() => runAutomatedExpirationAlertScanner(), 1200);
     }
 
     // Dispatch event for Abhinaba's RBAC engine & JSON state loader
@@ -459,15 +463,23 @@
       const selected = e.target.value;
       if (state.complianceRequirements[selected]) {
         state.form.selectedCategory = selected;
-        state.form.uploadedDocuments = {};
-        renderUploadRows(selected);
-        recalculateProgress();
 
-        showToast(
-          `Updated compliance document requirements for category: ${selected}`,
-          'info',
-          'Checklist Updated'
-        );
+        const curCompId = getScopedCompanyId();
+        const schema = (window.LocalDB && typeof window.LocalDB.getRequirementSchema === 'function')
+          ? window.LocalDB.getRequirementSchema(curCompId === '__unassigned__' ? null : curCompId)
+          : null;
+        const hasCompanySchema = !!(schema && Array.isArray(schema.customDocumentTypes) && schema.customDocumentTypes.length > 0 && window.PortalAuth && window.PortalAuth.isAuthenticated());
+
+        if (!hasCompanySchema) {
+          state.form.uploadedDocuments = {};
+          renderUploadRows(selected);
+          showToast(
+            `Updated compliance document requirements for category: ${selected}`,
+            'info',
+            'Checklist Updated'
+          );
+        }
+        recalculateProgress();
       }
     });
   }
@@ -1015,7 +1027,9 @@
       });
 
       if (!isValid) {
+        if (form) form.classList.add('was-validated');
         showErrorToast('Action Required: Attach all mandatory PDF compliance documents with valid future expiration dates.', 'Incomplete Documentation');
+        return false;
       }
     }
 
@@ -1099,7 +1113,7 @@
     const address = document.getElementById('vendorAddress')?.value || 'N/A';
 
     const docs = state.form.uploadedDocuments;
-    const docKeys = Object.keys(docs);
+    const docKeys = Object.keys(docs).filter(k => docs[k] && docs[k].name);
 
     let docsListHtml = '';
     if (docKeys.length === 0) {
@@ -1194,13 +1208,15 @@
       submissionDate: new Date().toISOString(),
       status: 'Pending Review',
       tier: 'Tier 2',
-      docs: Object.keys(state.form.uploadedDocuments).map(key => ({
-        docId: key,
-        docName: state.form.uploadedDocuments[key].name,
-        size: state.form.uploadedDocuments[key].size,
-        expDate: state.form.uploadedDocuments[key].expiryDate,
-        docStatus: 'Pending Review'
-      }))
+      docs: Object.keys(state.form.uploadedDocuments)
+        .filter(key => state.form.uploadedDocuments[key] && state.form.uploadedDocuments[key].name)
+        .map(key => ({
+          docId: key,
+          docName: state.form.uploadedDocuments[key].name,
+          size: state.form.uploadedDocuments[key].size,
+          expDate: state.form.uploadedDocuments[key].expiryDate,
+          docStatus: 'Pending Review'
+        }))
     };
 
     if (window.LocalDB && typeof window.LocalDB.saveVendor === 'function') {
@@ -1584,8 +1600,8 @@
       list = list.filter(v => {
         if (!v.docs || !v.docs.length) return false;
         return v.docs.some(doc => {
-          if (!doc.expDate) return false;
-          const expTime = new Date(doc.expDate).getTime();
+          const expTime = parseExpiryEndMs(doc.expDate);
+          if (expTime === null) return false;
           const diffMs = expTime - now;
           return diffMs > 0 && diffMs <= targetWindowMs;
         });
@@ -1623,6 +1639,19 @@
       if (valA > valB) return state.table.sortDirection === 'asc' ? 1 : -1;
       return 0;
     });
+
+    const activeFilterCount = [
+      state.table.statusFilter !== 'all',
+      state.table.riskTierFilter !== 'all',
+      state.table.categoryFilter !== 'all',
+      state.table.expiringDaysFilter !== 'all'
+    ].filter(Boolean).length;
+
+    const filterBadge = document.getElementById('vendorActiveFilterBadge');
+    if (filterBadge) {
+      filterBadge.textContent = String(activeFilterCount);
+      filterBadge.classList.toggle('d-none', activeFilterCount === 0);
+    }
 
     state.table.filteredVendors = list;
     checkTier1AlertBanner(list);
@@ -1867,6 +1896,16 @@
     }
   }
 
+  function parseExpiryEndMs(dateStr) {
+    if (!dateStr) return null;
+    const match = String(dateStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (match) {
+      return new Date(parseInt(match[1], 10), parseInt(match[2], 10) - 1, parseInt(match[3], 10), 23, 59, 59, 999).getTime();
+    }
+    const parsed = new Date(dateStr).getTime();
+    return isNaN(parsed) ? null : parsed;
+  }
+
   function calculateEarliestExpiryInfo(docs) {
     if (!docs || !docs.length) {
       return { text: 'No docs attached', subtext: 'Upload pending' };
@@ -1878,15 +1917,17 @@
     let expiredCount = 0;
 
     docs.forEach(d => {
-      if (!d.expDate) return;
-      const expTime = new Date(d.expDate).getTime();
-      const diffDays = Math.ceil((expTime - now) / (1000 * 60 * 60 * 24));
+      const expTime = parseExpiryEndMs(d.expDate);
+      if (expTime === null) return;
+      const diffMs = expTime - now;
+      if (diffMs < 0) {
+        expiredCount++;
+        return;
+      }
+      const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
       if (diffDays < minDays) {
         minDays = diffDays;
         earliestDate = d.expDate;
-      }
-      if (diffDays <= 0) {
-        expiredCount++;
       }
     });
 
@@ -2486,6 +2527,7 @@
 
     if (btnConfirmReject && rejectInput) {
       btnConfirmReject.addEventListener('click', () => {
+        if (!currentReviewVendor) return;
         const reason = rejectInput.value.trim();
         if (!reason) {
           rejectInput.classList.add('is-invalid');
@@ -2679,6 +2721,7 @@
     initRiskTierBarChart();
     initCategoryBarChart();
 
+    // Charts are lazily created once their workspace container has real layout width
     const chartContainer = document.getElementById('managerAnalyticsSection');
     if (chartContainer && typeof ResizeObserver !== 'undefined' && !chartResizeObserver) {
       chartResizeObserver = new ResizeObserver(entries => {
@@ -2689,21 +2732,26 @@
     }
   }
 
+  function isCanvasVisible(canvas) {
+    return !!(canvas && canvas.offsetParent !== null && canvas.clientWidth > 0);
+  }
+
   function initStatusDoughnutChart() {
     const canvas = document.getElementById('complianceStatusChart');
-    if (!canvas) return;
+    if (!isCanvasVisible(canvas)) return;
 
     if (statusChartInstance) {
       statusChartInstance.destroy();
     }
 
+    const initialData = (lastChartData && lastChartData.statusData) ? [...lastChartData.statusData] : [0, 0, 0];
     const ctx = canvas.getContext('2d');
     statusChartInstance = new Chart(ctx, {
       type: 'doughnut',
       data: {
         labels: ['Approved / Compliant', 'Pending Review', 'Blocked / Action Required'],
         datasets: [{
-          data: [0, 0, 0],
+          data: initialData,
           backgroundColor: ['#15803D', '#D97706', '#B91C1C'],
           borderColor: '#FFFFFF',
           borderWidth: 2,
@@ -2743,6 +2791,7 @@
         }
       }
     });
+    if (statusChartInstance.width > 0) statusChartInstance._tvSizedOnce = true;
   }
 
   function buildDistributionBarOptions() {
@@ -2758,6 +2807,7 @@
       scales: {
         y: {
           beginAtZero: true,
+          suggestedMax: 2,
           ticks: {
             precision: 0,
             color: '#666670'
@@ -2803,19 +2853,20 @@
   // Risk tier is one dimension: red is reserved for the high-risk tier
   function initRiskTierBarChart() {
     const canvas = document.getElementById('riskTierChart');
-    if (!canvas) return;
+    if (!isCanvasVisible(canvas)) return;
 
     if (riskChartInstance) {
       riskChartInstance.destroy();
     }
 
+    const initialData = (lastChartData && lastChartData.riskData) ? lastChartData.riskData.slice(0, 3) : [0, 0, 0];
     riskChartInstance = new Chart(canvas.getContext('2d'), {
       type: 'bar',
       data: {
         labels: ['Tier 1 · High', 'Tier 2 · Medium', 'Tier 3 · Low'],
         datasets: [{
           label: 'Registered Vendors',
-          data: [0, 0, 0],
+          data: initialData,
           backgroundColor: ['#B91C1C', '#B45309', '#52525B'],
           borderRadius: 4,
           maxBarThickness: 40
@@ -2823,24 +2874,30 @@
       },
       options: buildDistributionBarOptions()
     });
+    if (riskChartInstance.width > 0) riskChartInstance._tvSizedOnce = true;
   }
 
   // Category mix is its own dimension, rendered in a single neutral tone
   function initCategoryBarChart() {
     const canvas = document.getElementById('categoryChart');
-    if (!canvas) return;
+    if (!isCanvasVisible(canvas)) return;
 
     if (categoryChartInstance) {
       categoryChartInstance.destroy();
     }
 
+    const initialCat = (lastChartData && lastChartData.categoryData)
+      ? [...lastChartData.categoryData]
+      : (lastChartData && Array.isArray(lastChartData.riskData) && lastChartData.riskData.length >= 7
+        ? lastChartData.riskData.slice(3, 7)
+        : [0, 0, 0, 0]);
     categoryChartInstance = new Chart(canvas.getContext('2d'), {
       type: 'bar',
       data: {
         labels: ['Logistics', 'IT & Cloud', 'Manufacturing', 'Consulting'],
         datasets: [{
           label: 'Registered Vendors',
-          data: [0, 0, 0, 0],
+          data: initialCat,
           backgroundColor: '#27272A',
           borderRadius: 4,
           maxBarThickness: 40
@@ -2848,6 +2905,7 @@
       },
       options: buildDistributionBarOptions()
     });
+    if (categoryChartInstance.width > 0) categoryChartInstance._tvSizedOnce = true;
   }
 
   /**
@@ -2855,40 +2913,69 @@
    * Primary interface hook for Abhinaba Das's .reduce() aggregated metrics
    * @param {object} chartData { statusData: [approved, pending, blocked], riskData: [t1, t2, t3], categoryData: [logistics, it, manufacturing, consulting] }
    */
-  function refreshChartSizing() {
-    if (statusChartInstance && statusChartInstance.width === 0) initStatusDoughnutChart();
-    else if (statusChartInstance) statusChartInstance.resize();
-
-    if (riskChartInstance && riskChartInstance.width === 0) initRiskTierBarChart();
-    else if (riskChartInstance) riskChartInstance.resize();
-
-    if (categoryChartInstance && categoryChartInstance.width === 0) initCategoryBarChart();
-    else if (categoryChartInstance) categoryChartInstance.resize();
-
-    if (lastChartData) updateCharts(lastChartData);
+  function ensureChartsReady() {
+    let created = false;
+    if (!statusChartInstance || (!statusChartInstance._tvSizedOnce && statusChartInstance.width === 0)) {
+      const prev = statusChartInstance;
+      initStatusDoughnutChart();
+      if (statusChartInstance && statusChartInstance !== prev) created = true;
+    }
+    if (!riskChartInstance || (!riskChartInstance._tvSizedOnce && riskChartInstance.width === 0)) {
+      const prev = riskChartInstance;
+      initRiskTierBarChart();
+      if (riskChartInstance && riskChartInstance !== prev) created = true;
+    }
+    if (!categoryChartInstance || (!categoryChartInstance._tvSizedOnce && categoryChartInstance.width === 0)) {
+      const prev = categoryChartInstance;
+      initCategoryBarChart();
+      if (categoryChartInstance && categoryChartInstance !== prev) created = true;
+    }
+    return created;
   }
 
-  function updateCharts(chartData) {
+  function refreshChartSizing() {
+    ensureChartsReady();
+    if (statusChartInstance) {
+      if (statusChartInstance.width > 0) statusChartInstance._tvSizedOnce = true;
+      statusChartInstance.resize();
+    }
+    if (riskChartInstance) {
+      if (riskChartInstance.width > 0) riskChartInstance._tvSizedOnce = true;
+      riskChartInstance.resize();
+    }
+    if (categoryChartInstance) {
+      if (categoryChartInstance.width > 0) categoryChartInstance._tvSizedOnce = true;
+      categoryChartInstance.resize();
+    }
+  }
+
+  function updateCharts(chartData, immediate = false) {
     if (!chartData) return;
     lastChartData = chartData;
-
-    if (statusChartInstance && statusChartInstance.width === 0) initStatusDoughnutChart();
-    if (riskChartInstance && riskChartInstance.width === 0) initRiskTierBarChart();
-    if (categoryChartInstance && categoryChartInstance.width === 0) initCategoryBarChart();
+    const justCreated = ensureChartsReady();
+    const mode = (immediate || justCreated) ? 'none' : undefined;
 
     if (statusChartInstance && chartData.statusData) {
       statusChartInstance.data.datasets[0].data = chartData.statusData;
-      statusChartInstance.update();
+      statusChartInstance.update(mode);
+      if (statusChartInstance.width > 0) statusChartInstance._tvSizedOnce = true;
     }
 
     if (riskChartInstance && chartData.riskData) {
+      // Incoming risk data is [tier1, tier2, tier3, logistics, IT, manufacturing, consulting]
       riskChartInstance.data.datasets[0].data = chartData.riskData.slice(0, 3);
-      riskChartInstance.update();
+      riskChartInstance.update(mode);
+      if (riskChartInstance.width > 0) riskChartInstance._tvSizedOnce = true;
     }
 
-    if (categoryChartInstance && chartData.categoryData) {
-      categoryChartInstance.data.datasets[0].data = chartData.categoryData;
-      categoryChartInstance.update();
+    if (categoryChartInstance) {
+      const catData = chartData.categoryData
+        || (Array.isArray(chartData.riskData) && chartData.riskData.length >= 7 ? chartData.riskData.slice(3, 7) : null);
+      if (catData) {
+        categoryChartInstance.data.datasets[0].data = catData;
+        categoryChartInstance.update(mode);
+        if (categoryChartInstance.width > 0) categoryChartInstance._tvSizedOnce = true;
+      }
     }
   }
 
@@ -3356,7 +3443,7 @@
         if (curUser && curUser.role !== 'manager') return;
 
         const hasExpired = alerts.some(alertItem => alertItem.type === 'danger');
-        const visibleAlerts = alerts.slice(0, 3);
+        const visibleAlerts = alerts.slice(0, 2);
         const remaining = alerts.length - visibleAlerts.length;
         let messageHtml = visibleAlerts.map(alertItem => `<div class="mb-1">${alertItem.message}</div>`).join('');
         if (remaining > 0) {
@@ -3470,8 +3557,9 @@
       else if (v.category === 'Consulting / Professional Services') conCount++;
 
       const hasExpiring = (v.docs || []).some(d => {
-        if (!d.expDate) return false;
-        const diff = new Date(d.expDate).getTime() - now;
+        const expMs = parseExpiryEndMs(d.expDate);
+        if (expMs === null) return false;
+        const diff = expMs - now;
         return diff > 0 && diff <= warningMs;
       });
 
@@ -3494,29 +3582,21 @@
   }
 
   function seedInitialDemoData() {
-    if (window.LocalDB && typeof window.LocalDB.getVendors === 'function') {
-      if (typeof window.LocalDB.isDemoMode === 'function' && !window.LocalDB.isDemoMode()) {
-        state.table.allVendors = getScopedVendors();
-        setTimeout(() => {
-          refreshUIWithVendors(state.table.allVendors);
-        }, 80);
-        return;
-      }
+    if (!window.LocalDB || typeof window.LocalDB.getVendors !== 'function') return;
 
-      const dbVendors = getScopedVendors();
-      if (dbVendors && dbVendors.length > 0) {
-        state.table.allVendors = [...dbVendors];
-        setTimeout(() => {
-          refreshUIWithVendors(state.table.allVendors);
-        }, 80);
-        return;
-      }
+    const isDemo = typeof window.LocalDB.isDemoMode === 'function' ? window.LocalDB.isDemoMode() : true;
+    if (isDemo && typeof window.LocalDB.repairDemoStateIfNeeded === 'function') {
+      window.LocalDB.repairDemoStateIfNeeded();
     }
 
-    state.table.allVendors = [];
-    setTimeout(() => {
+    const dbVendors = getScopedVendors();
+    state.table.allVendors = Array.isArray(dbVendors) ? [...dbVendors] : [];
+
+    // Do not clobber auth-routed workspaces if PortalApp is driving active views
+    const hasActiveAuth = window.PortalAuth && typeof window.PortalAuth.isAuthenticated === 'function' && window.PortalAuth.isAuthenticated();
+    if (!hasActiveAuth) {
       refreshUIWithVendors(state.table.allVendors);
-    }, 80);
+    }
   }
 
   /* ==========================================================================
