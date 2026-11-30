@@ -63,19 +63,21 @@
 
   /* Radii */
   --tv-r-sm: 6px;
-  --tv-r-md: 10px;
-  --tv-r-lg: 14px;
+  --tv-r-md: 12px;
+  --tv-r-lg: 18px;
   --tv-r-btn: 8px;
 
-  /* Shadows (Zero-noise rest, crisp hover-only elevation) */
-  --portal-shadow-sm: 0 1px 2px rgba(17, 17, 19, 0.04);
-  --portal-shadow-md: 0 4px 12px -2px rgba(17, 17, 19, 0.06), 0 1px 3px rgba(17, 17, 19, 0.04);
-  --portal-shadow-lg: 0 16px 40px -12px rgba(17, 17, 19, 0.12), 0 2px 8px rgba(17, 17, 19, 0.05);
+  /* Shadows (Soft, layered ambient light — machined surface, no hard drop) */
+  --portal-shadow-sm: 0 1px 2px rgba(17, 17, 19, 0.03), 0 1px 1px rgba(17, 17, 19, 0.02);
+  --portal-shadow-md: 0 2px 4px -2px rgba(17, 17, 19, 0.05), 0 10px 28px -14px rgba(17, 17, 19, 0.12);
+  --portal-shadow-lg: 0 1px 2px rgba(17, 17, 19, 0.04), 0 12px 28px -12px rgba(17, 17, 19, 0.10), 0 36px 72px -36px rgba(17, 17, 19, 0.16);
+  --tv-inset-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --tv-accent-glow: 0 10px 28px -14px rgba(26, 75, 224, 0.45);
 
-  /* Motion Tokens */
-  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --m-in: 150ms;
-  --m-out: 120ms;
+  /* Motion Tokens (spring-like ease-out, never linear) */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --m-in: 180ms;
+  --m-out: 140ms;
   --m-press: 90ms;
 }
 
@@ -103,6 +105,22 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: clip;
+}
+
+/* Fixed film grain for physical depth (never on scrolling containers) */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.022;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+}
+
+::selection {
+  background-color: rgba(26, 75, 224, 0.16);
+  color: var(--tv-ink);
 }
 
 h1, h2, h3, h4, h5, h6,
@@ -167,7 +185,7 @@ select:focus-visible,
 textarea:focus-visible,
 [tabindex]:focus-visible {
   outline: 2px solid var(--tv-accent) !important;
-  outline-offset: 2px !important;
+  outline-offset: 3px !important;
   box-shadow: none !important;
 }
 
@@ -218,6 +236,10 @@ textarea:focus-visible,
    ========================================================================== */
 #view-auth.auth-portal-canvas {
   background-color: var(--tv-bg);
+  background-image:
+    radial-gradient(1100px 560px at 82% -6%, rgba(26, 75, 224, 0.07), transparent 62%),
+    radial-gradient(860px 520px at 0% 104%, rgba(17, 17, 19, 0.035), transparent 58%);
+  background-repeat: no-repeat;
   color: var(--tv-ink);
   min-block-size: 100dvh;
   display: flex;
@@ -306,12 +328,13 @@ textarea:focus-visible,
 }
 
 .tv-auth-headline {
-  font-size: clamp(1.75rem, 2.5vw + 1rem, 2.5rem);
+  font-size: clamp(1.8rem, 2.7vw + 1rem, 2.75rem);
   font-weight: 500;
-  line-height: 1.12;
-  letter-spacing: -0.035em;
+  line-height: 1.06;
+  letter-spacing: -0.042em;
+  text-wrap: balance;
   color: var(--tv-ink);
-  margin-bottom: 14px;
+  margin-bottom: 16px;
 }
 
 .tv-auth-lead {
@@ -336,6 +359,11 @@ textarea:focus-visible,
   padding: 13px 0;
   border-bottom: 1px solid var(--tv-border);
   align-items: baseline;
+  transition: border-color var(--m-out) var(--ease);
+}
+
+.tv-tier-list li:hover .tv-tier-index {
+  color: var(--tv-ink);
 }
 
 .tv-tier-index {
@@ -343,6 +371,7 @@ textarea:focus-visible,
   font-size: 0.75rem;
   color: var(--tv-muted);
   font-weight: 500;
+  transition: color var(--m-out) var(--ease);
 }
 
 .tv-tier-title {
@@ -362,11 +391,12 @@ textarea:focus-visible,
   background-color: var(--tv-surface);
   border: 1px solid var(--tv-border-strong);
   border-radius: var(--tv-r-lg);
-  box-shadow: var(--portal-shadow-lg);
+  box-shadow: var(--tv-inset-highlight), var(--portal-shadow-lg);
 }
 
 .auth-card-topband {
   background-color: var(--tv-surface);
+  background-image: linear-gradient(180deg, rgba(17, 17, 19, 0.025), transparent 65%);
   border-bottom: 1px solid var(--tv-border);
   padding: 22px 24px 18px;
 }
@@ -474,12 +504,12 @@ textarea:focus-visible,
 /* Interactive Role Selector Tiles */
 .auth-role-tile {
   background-color: var(--tv-surface);
-  border: 1px solid var(--tv-control-border);
+  border: 1px solid var(--tv-border-strong);
   border-radius: var(--tv-r-btn);
   color: var(--tv-ink);
   cursor: pointer;
   min-height: 70px;
-  transition: border-color var(--m-out) var(--ease), background-color var(--m-out) var(--ease), transform var(--m-press) var(--ease);
+  transition: border-color var(--m-out) var(--ease), background-color var(--m-out) var(--ease), box-shadow var(--m-out) var(--ease), transform var(--m-press) var(--ease);
 }
 
 .auth-role-tile:hover {
@@ -490,7 +520,7 @@ textarea:focus-visible,
 .auth-role-tile.active {
   background-color: var(--tv-surface-subtle);
   border-color: var(--tv-ink);
-  box-shadow: inset 0 0 0 1px var(--tv-ink);
+  box-shadow: inset 0 0 0 1px var(--tv-ink), 0 6px 16px -12px rgba(17, 17, 19, 0.4);
 }
 
 .auth-role-icon {
@@ -657,11 +687,17 @@ textarea:focus-visible,
   opacity: 0.85;
 }
 
+.form-control:hover:not(:focus):not(:disabled),
+.form-select:hover:not(:focus):not(:disabled) {
+  border-color: var(--tv-ink-secondary);
+}
+
 .form-control:focus,
 .form-select:focus {
   border-color: var(--tv-ink);
   background-color: var(--tv-surface);
   color: var(--tv-ink);
+  box-shadow: 0 0 0 3px var(--tv-accent-tint);
 }
 
 .input-group-text {
@@ -727,6 +763,7 @@ textarea:focus-visible,
   background-color: var(--tv-ink);
   border: 1px solid var(--tv-ink);
   color: #FFFFFF;
+  box-shadow: var(--tv-inset-highlight);
 }
 
 .btn-portal-primary:hover,
@@ -736,6 +773,7 @@ textarea:focus-visible,
   background-color: #27272A;
   border-color: #27272A;
   color: #FFFFFF;
+  box-shadow: var(--tv-inset-highlight), 0 8px 20px -12px rgba(17, 17, 19, 0.55);
 }
 
 .btn-portal-primary:disabled,
@@ -870,6 +908,7 @@ textarea:focus-visible,
 }
 
 .portal-sidebar .nav-link {
+  position: relative;
   color: var(--tv-ink-secondary);
   font-weight: 500;
   font-size: 0.875rem;
@@ -881,6 +920,23 @@ textarea:focus-visible,
   margin-bottom: 0.2rem;
   border: 1px solid transparent;
   transition: color var(--m-out) var(--ease), background-color var(--m-out) var(--ease), border-color var(--m-out) var(--ease);
+}
+
+.portal-sidebar .nav-link::before {
+  content: "";
+  position: absolute;
+  left: 1px;
+  top: 50%;
+  width: 2px;
+  height: 0;
+  border-radius: 2px;
+  background-color: var(--tv-ink);
+  transform: translateY(-50%);
+  transition: height var(--m-out) var(--ease);
+}
+
+.portal-sidebar .nav-link.active::before {
+  height: 15px;
 }
 
 .portal-sidebar .nav-link i {
@@ -1039,8 +1095,21 @@ textarea:focus-visible,
   background-color: var(--tv-surface);
   border: 1px solid var(--tv-border);
   border-radius: var(--tv-r-md);
-  box-shadow: var(--portal-shadow-sm);
+  box-shadow: var(--tv-inset-highlight), var(--portal-shadow-sm);
   transition: border-color var(--m-out) var(--ease), box-shadow var(--m-out) var(--ease);
+}
+
+/* KPI anchors: a gentle lift, never a bounce */
+@media (hover: hover) and (pointer: fine) {
+  .portal-card.kpi-card {
+    transition: transform 320ms var(--ease), box-shadow 320ms var(--ease), border-color var(--m-out) var(--ease);
+  }
+
+  .portal-card.kpi-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--tv-border-strong);
+    box-shadow: var(--tv-inset-highlight), var(--portal-shadow-md);
+  }
 }
 
 .portal-card-header {
@@ -1064,10 +1133,13 @@ textarea:focus-visible,
   font-size: 0.76rem;
   font-weight: 500;
   color: var(--tv-muted);
-  display: inline-flex;
-  align-items: center;
+  display: flex;
+  align-items: flex-start;
   gap: 0.45rem;
   letter-spacing: 0.01em;
+  line-height: 1.25;
+  /* Reserve two lines so KPI values share one baseline across the row */
+  min-height: 1.9rem;
 }
 
 .kpi-title::before {
@@ -1077,6 +1149,7 @@ textarea:focus-visible,
   border-radius: 50%;
   background-color: var(--tv-ink);
   flex-shrink: 0;
+  margin-top: 0.3rem;
 }
 
 .kpi-card.kpi-compliant .kpi-title::before {
@@ -1093,12 +1166,12 @@ textarea:focus-visible,
 
 .kpi-value {
   font-family: var(--font-display);
-  font-size: 1.85rem;
+  font-size: 2rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.035em;
   color: var(--tv-ink);
-  line-height: 1.15;
+  line-height: 1.1;
 }
 
 .kpi-card .text-success,
@@ -1192,7 +1265,7 @@ textarea:focus-visible,
   background-color: var(--tv-ink);
   border-color: var(--tv-ink);
   color: #FFFFFF;
-  box-shadow: 0 0 0 4px rgba(17, 17, 19, 0.08);
+  box-shadow: 0 0 0 4px var(--tv-accent-tint);
 }
 
 .stepper-item.completed .stepper-circle {
@@ -1270,15 +1343,15 @@ textarea:focus-visible,
 }
 
 .table-portal th {
-  background-color: var(--tv-bg);
+  background-color: transparent;
   color: var(--tv-muted);
   font-size: 0.72rem;
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  padding: 0.72rem 0.75rem;
+  letter-spacing: 0.06em;
+  padding: 0.85rem 0.75rem;
   border-bottom: 1px solid var(--tv-border-strong);
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .table-portal th:first-child,
@@ -1323,8 +1396,12 @@ textarea:focus-visible,
   border-bottom: 0;
 }
 
+.table-portal tbody tr {
+  transition: background-color var(--m-out) var(--ease);
+}
+
 .table-portal tr:hover td {
-  background-color: var(--tv-bg);
+  background-color: rgba(17, 17, 19, 0.022);
 }
 
 .vendor-card-mobile {
@@ -1493,8 +1570,8 @@ textarea:focus-visible,
   --bs-toast-bg: var(--tv-surface);
   border-radius: var(--tv-r-md);
   border: 1px solid var(--tv-border-strong);
-  border-left: 3px solid var(--tv-ink);
-  box-shadow: var(--portal-shadow-lg);
+  border-left: 2px solid var(--tv-ink);
+  box-shadow: var(--tv-inset-highlight), var(--portal-shadow-md);
   min-width: min(310px, calc(100vw - 2rem));
   max-width: min(400px, calc(100vw - 2rem));
   background-color: var(--tv-surface) !important;
@@ -1521,9 +1598,30 @@ textarea:focus-visible,
 }
 
 .empty-state-icon {
-  font-size: 2.75rem;
+  font-size: 2.5rem;
   color: var(--portal-slate-400);
+  opacity: 0.7;
   margin-bottom: 0.875rem;
+}
+
+/* Quiet scrollbars (rail + data tables only) */
+.portal-sidebar::-webkit-scrollbar,
+.table-responsive::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.portal-sidebar::-webkit-scrollbar-thumb,
+.table-responsive::-webkit-scrollbar-thumb {
+  background-color: rgba(17, 17, 19, 0.16);
+  border: 2px solid transparent;
+  background-clip: content-box;
+  border-radius: 999px;
+}
+
+.portal-sidebar::-webkit-scrollbar-thumb:hover,
+.table-responsive::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(17, 17, 19, 0.28);
 }
 
 /* Audit Timeline */
@@ -1631,6 +1729,104 @@ textarea:focus-visible,
   .btn:active,
   .demo-role-btn:hover {
     transform: none !important;
+  }
+}
+
+/* ==========================================================================
+   Responsive Refinements: Segmented Tabs, Filters, Register Table, Targets
+   ========================================================================== */
+
+/* Segmented tabs scroll horizontally instead of stacking into a list */
+@media (max-width: 991.98px) {
+  .tv-segmented-tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .tv-segmented-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tv-segmented-tabs .nav-item {
+    flex: 0 0 auto;
+  }
+
+  .tv-segmented-tabs .nav-link {
+    white-space: nowrap;
+    min-height: 44px;
+  }
+}
+
+/* Master register: keep Risk, Status and Actions visible from 1024px up */
+#managerTableCard .table-portal th,
+#managerTableCard .table-portal td {
+  padding-left: 0.6rem;
+  padding-right: 0.6rem;
+}
+
+#managerTableCard .table-portal th:first-child,
+#managerTableCard .table-portal td:first-child {
+  padding-left: 1.25rem;
+}
+
+#managerTableCard .table-portal th:last-child,
+#managerTableCard .table-portal td:last-child {
+  padding-right: 1.25rem;
+}
+
+#managerTableCard .table-portal td:last-child {
+  white-space: nowrap;
+}
+
+@media (max-width: 1399.98px) {
+  /* Submission date also lives on the dossier; drop the column before Actions clip */
+  #managerTableCard .table-portal th:nth-child(3),
+  #managerTableCard .table-portal td:nth-child(3) {
+    display: none;
+  }
+}
+
+@media (max-width: 1199.98px) {
+  /* Category stays filterable and is shown on the vendor card */
+  #managerTableCard .table-portal th:nth-child(2),
+  #managerTableCard .table-portal td:nth-child(2) {
+    display: none;
+  }
+}
+
+/* Chart columns must be allowed to shrink or a fixed canvas keeps them wide */
+#managerAnalyticsSection > [class*="col-"] {
+  min-width: 0;
+}
+
+#managerAnalyticsSection .chart-wrapper {
+  min-width: 0;
+}
+
+/* Touch target ergonomics on small screens */
+@media (max-width: 767.98px) {
+  .btn,
+  .btn-sm,
+  .nav-link,
+  .form-select,
+  .form-control,
+  .input-group-text {
+    min-height: 44px;
+  }
+
+  .modal .btn-close,
+  .offcanvas .btn-close {
+    box-sizing: border-box;
+    width: 44px;
+    height: 44px;
+    padding: 0.75rem;
+    flex: 0 0 auto;
   }
 }
 
