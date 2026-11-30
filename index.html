@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 
   <!-- TrustVendor Minimal Design System -->
-  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/styles.css?v=4">
 </head>
 <body>
 
@@ -449,7 +449,7 @@
               <i class="bi bi-shield-check" aria-hidden="true"></i> <span>Procurement Manager</span>
             </span>
 
-            <button type="button" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1" data-action-logout aria-label="Sign Out">
+            <button type="button" class="btn btn-sm btn-outline-secondary d-inline-flex d-lg-none align-items-center gap-1" data-action-logout aria-label="Sign Out">
               <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
               <span class="d-none d-sm-inline">Sign Out</span>
             </button>
@@ -934,8 +934,8 @@
 
               <!-- Sub-tab 1: Onboarding Wizard Form -->
               <div class="tab-pane fade show active" id="vendorTabWizard" role="tabpanel" aria-labelledby="tabVendorWizardBtn">
-                <div class="row justify-content-center">
-                  <div class="col-xl-10">
+                <div class="row g-0">
+                  <div class="col-12">
 
                     <div class="portal-card mb-4" id="vendorWizardCard">
                       <div class="portal-card-header">
@@ -1253,10 +1253,10 @@
 
                 <!-- Executive Analytics Charts Row -->
                 <div class="row g-3 mb-4" id="managerAnalyticsSection">
-                  <div class="col-lg-5">
+                  <div class="col-12 col-md-6 col-xl-4">
                     <div class="portal-card h-100">
                       <div class="portal-card-header d-flex justify-content-between align-items-center">
-                        <span class="fw-semibold text-dark small">Compliance Status Distribution</span>
+                        <span class="fw-semibold text-dark small">Compliance Status</span>
                         <span class="tv-mono text-muted" style="font-size: 0.72rem;">Live</span>
                       </div>
                       <div class="portal-card-body">
@@ -1267,15 +1267,29 @@
                     </div>
                   </div>
 
-                  <div class="col-lg-7">
+                  <div class="col-12 col-md-6 col-xl-4">
                     <div class="portal-card h-100">
                       <div class="portal-card-header d-flex justify-content-between align-items-center">
-                        <span class="fw-semibold text-dark small">Vendors by Risk Tier &amp; Category</span>
-                        <span class="tv-mono text-muted" style="font-size: 0.72rem;">Distribution</span>
+                        <span class="fw-semibold text-dark small">Risk Tier Distribution</span>
+                        <span class="tv-mono text-muted" style="font-size: 0.72rem;">Tiers</span>
                       </div>
                       <div class="portal-card-body">
                         <div class="chart-wrapper">
-                          <canvas id="riskTierChart" role="img" aria-label="Vendors by Risk Tier and Category Bar Chart"></canvas>
+                          <canvas id="riskTierChart" role="img" aria-label="Vendors by Risk Tier Bar Chart"></canvas>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="col-12 col-md-6 col-xl-4">
+                    <div class="portal-card h-100">
+                      <div class="portal-card-header d-flex justify-content-between align-items-center">
+                        <span class="fw-semibold text-dark small">Vendor Category Mix</span>
+                        <span class="tv-mono text-muted" style="font-size: 0.72rem;">Categories</span>
+                      </div>
+                      <div class="portal-card-body">
+                        <div class="chart-wrapper">
+                          <canvas id="categoryChart" role="img" aria-label="Vendors by Business Category Bar Chart"></canvas>
                         </div>
                       </div>
                     </div>
@@ -1294,7 +1308,10 @@
                         <div class="text-muted small">Search, filter by risk tier or expiration horizon, and inspect dossiers</div>
                       </div>
 
-                      <div class="d-flex gap-2">
+                      <div class="d-flex flex-wrap gap-2">
+                        <button type="button" class="btn btn-outline-secondary btn-sm d-lg-none" data-bs-toggle="collapse" data-bs-target="#vendorFilterPanel" aria-expanded="false" aria-controls="vendorFilterPanel" aria-label="Toggle advanced filters">
+                          <i class="bi bi-sliders me-1" aria-hidden="true"></i> Filters
+                        </button>
                         <button type="button" class="btn btn-outline-secondary btn-sm" id="btnExportCSV" aria-label="Export Records to CSV">
                           <i class="bi bi-filetype-csv me-1" aria-hidden="true"></i> Export CSV
                         </button>
@@ -1316,7 +1333,7 @@
                             <input type="search"
                                    id="vendorSearchInput"
                                    class="form-control border-start-0"
-                                   placeholder="Search vendor name, EIN, DBA..."
+                                   placeholder="Search name, EIN, DBA..."
                                    aria-label="Search vendor records">
                             <button class="btn btn-outline-secondary d-none" type="button" id="btnClearSearch" aria-label="Clear Search Input">
                               <i class="bi bi-x" aria-hidden="true"></i>
@@ -1324,52 +1341,58 @@
                           </div>
                         </div>
 
-                        <div class="col-6 col-md-3 col-lg-2">
-                          <label for="filterStatus" class="visually-hidden">Filter Status</label>
-                          <select id="filterStatus" class="form-select form-select-sm" aria-label="Filter by Compliance Status">
-                            <option value="all">Status: All</option>
-                            <option value="Approved">Approved</option>
-                            <option value="Pending">Pending Review</option>
-                            <option value="Blocked">Blocked</option>
-                          </select>
-                        </div>
+                        <div class="col-12 col-lg-8">
+                          <div class="collapse d-lg-block" id="vendorFilterPanel">
+                            <div class="row g-2">
+                              <div class="col-6 col-md-3 col-lg-3">
+                                <label for="filterStatus" class="visually-hidden">Filter Status</label>
+                                <select id="filterStatus" class="form-select form-select-sm" aria-label="Filter by Compliance Status">
+                                  <option value="all">Status: All</option>
+                                  <option value="Approved">Approved</option>
+                                  <option value="Pending">Pending Review</option>
+                                  <option value="Blocked">Blocked</option>
+                                </select>
+                              </div>
 
-                        <div class="col-6 col-md-3 col-lg-2">
-                          <label for="filterRiskTier" class="visually-hidden">Filter Risk Tier</label>
-                          <select id="filterRiskTier" class="form-select form-select-sm" aria-label="Filter by Risk Tier">
-                            <option value="all">Risk: All Tiers</option>
-                            <option value="Tier 1">Tier 1 - High Risk</option>
-                            <option value="Tier 2">Tier 2 - Medium</option>
-                            <option value="Tier 3">Tier 3 - Low</option>
-                          </select>
-                        </div>
+                              <div class="col-6 col-md-3 col-lg-3">
+                                <label for="filterRiskTier" class="visually-hidden">Filter Risk Tier</label>
+                                <select id="filterRiskTier" class="form-select form-select-sm" aria-label="Filter by Risk Tier">
+                                  <option value="all">Risk: All Tiers</option>
+                                  <option value="Tier 1">Tier 1 - High Risk</option>
+                                  <option value="Tier 2">Tier 2 - Medium</option>
+                                  <option value="Tier 3">Tier 3 - Low</option>
+                                </select>
+                              </div>
 
-                        <div class="col-6 col-md-3 col-lg-2">
-                          <label for="filterCategory" class="visually-hidden">Filter Category</label>
-                          <select id="filterCategory" class="form-select form-select-sm" aria-label="Filter by Business Category">
-                            <option value="all">Category: All</option>
-                            <option value="Logistics / Freight">Logistics</option>
-                            <option value="IT / Cloud Services">IT &amp; Cloud</option>
-                            <option value="Manufacturing / Raw Materials">Manufacturing</option>
-                            <option value="Consulting / Professional Services">Consulting</option>
-                          </select>
-                        </div>
+                              <div class="col-6 col-md-3 col-lg-3">
+                                <label for="filterCategory" class="visually-hidden">Filter Category</label>
+                                <select id="filterCategory" class="form-select form-select-sm" aria-label="Filter by Business Category">
+                                  <option value="all">Category: All</option>
+                                  <option value="Logistics / Freight">Logistics</option>
+                                  <option value="IT / Cloud Services">IT &amp; Cloud</option>
+                                  <option value="Manufacturing / Raw Materials">Manufacturing</option>
+                                  <option value="Consulting / Professional Services">Consulting</option>
+                                </select>
+                              </div>
 
-                        <div class="col-6 col-md-3 col-lg-2">
-                          <button type="button" class="btn btn-outline-secondary btn-sm w-100" id="btnResetFilters" aria-label="Reset all search filters">
-                            <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i> Reset
-                          </button>
-                        </div>
-                      </div>
+                              <div class="col-6 col-md-3 col-lg-3">
+                                <button type="button" class="btn btn-outline-secondary btn-sm w-100" id="btnResetFilters" aria-label="Reset all search filters">
+                                  <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i> Reset
+                                </button>
+                              </div>
+                            </div>
 
-                      <!-- Expiration Horizon Pills -->
-                      <div class="d-flex flex-wrap align-items-center gap-2 mt-3 pt-2 border-top" style="border-color: var(--tv-border) !important;">
-                        <span class="small fw-medium text-muted">Document Horizon:</span>
-                        <div class="btn-group btn-group-sm" role="group" aria-label="Expiration Horizon Filter" id="expiringFilterGroup">
-                          <button type="button" class="btn btn-portal-primary active" data-expiring-filter="all">All Vendors</button>
-                          <button type="button" class="btn btn-portal-secondary" data-expiring-filter="30">Expiring &lt; 30d</button>
-                          <button type="button" class="btn btn-portal-secondary" data-expiring-filter="60">Expiring &lt; 60d</button>
-                          <button type="button" class="btn btn-portal-secondary" data-expiring-filter="90">Expiring &lt; 90d</button>
+                            <!-- Expiration Horizon Pills -->
+                            <div class="d-flex flex-wrap align-items-center gap-2 mt-3 pt-2 border-top" style="border-color: var(--tv-border) !important;">
+                              <span class="small fw-medium text-muted">Document Horizon:</span>
+                              <div class="btn-group btn-group-sm" role="group" aria-label="Expiration Horizon Filter" id="expiringFilterGroup">
+                                <button type="button" class="btn btn-portal-primary active" data-expiring-filter="all">All Vendors</button>
+                                <button type="button" class="btn btn-portal-secondary" data-expiring-filter="30">Expiring &lt; 30d</button>
+                                <button type="button" class="btn btn-portal-secondary" data-expiring-filter="60">Expiring &lt; 60d</button>
+                                <button type="button" class="btn btn-portal-secondary" data-expiring-filter="90">Expiring &lt; 90d</button>
+                              </div>
+                            </div>
+                          </div>
                         </div>
                       </div>
                     </search>
@@ -2015,7 +2038,7 @@
 
   <script src="js/localdb.js"></script>
   <script src="js/auth.js"></script>
-  <script src="js/ui.js"></script>
+  <script src="js/ui.js?v=6"></script>
   <script src="js/app.js"></script>
 
 </body>
