@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 
   <!-- TrustVendor Minimal Design System -->
-  <link rel="stylesheet" href="css/styles.css?v=4">
+  <link rel="stylesheet" href="css/styles.css?v=5">
 </head>
 <body>
 
@@ -1309,8 +1309,9 @@
                       </div>
 
                       <div class="d-flex flex-wrap gap-2">
-                        <button type="button" class="btn btn-outline-secondary btn-sm d-lg-none" data-bs-toggle="collapse" data-bs-target="#vendorFilterPanel" aria-expanded="false" aria-controls="vendorFilterPanel" aria-label="Toggle advanced filters">
+                        <button type="button" class="btn btn-outline-secondary btn-sm d-lg-none" id="btnToggleVendorFilters" data-bs-toggle="collapse" data-bs-target="#vendorFilterPanel" aria-expanded="false" aria-controls="vendorFilterPanel" aria-label="Toggle advanced filters">
                           <i class="bi bi-sliders me-1" aria-hidden="true"></i> Filters
+                          <span id="vendorActiveFilterBadge" class="badge bg-primary-subtle border tv-mono d-none ms-1">0</span>
                         </button>
                         <button type="button" class="btn btn-outline-secondary btn-sm" id="btnExportCSV" aria-label="Export Records to CSV">
                           <i class="bi bi-filetype-csv me-1" aria-hidden="true"></i> Export CSV
@@ -2036,10 +2037,10 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 
-  <script src="js/localdb.js"></script>
-  <script src="js/auth.js"></script>
-  <script src="js/ui.js?v=6"></script>
-  <script src="js/app.js"></script>
+  <script src="js/localdb.js?v=2"></script>
+  <script src="js/auth.js?v=2"></script>
+  <script src="js/ui.js?v=7"></script>
+  <script src="js/app.js?v=2"></script>
 
 </body>
 </html>

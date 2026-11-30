@@ -504,7 +504,7 @@ textarea:focus-visible,
 /* Interactive Role Selector Tiles */
 .auth-role-tile {
   background-color: var(--tv-surface);
-  border: 1px solid var(--tv-border-strong);
+  border: 1px solid var(--tv-control-border);
   border-radius: var(--tv-r-btn);
   color: var(--tv-ink);
   cursor: pointer;
