@@ -330,23 +330,27 @@
         window.LocalDB.setEnvironmentMode(newMode);
         updateUIForMode(isChecked);
 
+        const hasActiveUser = window.PortalAuth && window.PortalAuth.isAuthenticated();
+        const keptSession = hasActiveUser && window.PortalAuth && typeof window.PortalAuth.syncSessionWithDatabase === 'function'
+          ? window.PortalAuth.syncSessionWithDatabase()
+          : true;
+
         if (isChecked) {
           window.PortalUI.showToast(
-            'Switched to Sandbox / Demo Stage with sample vendor profiles and quick test logins.',
+            keptSession
+              ? 'Switched to Sandbox / Demo Stage with sample vendor profiles and quick test logins.'
+              : 'Switched to Sandbox / Demo Stage. Sign in with any demo persona to explore sample data.',
             'warning',
             'Demo Stage Activated'
           );
         } else {
           window.PortalUI.showSuccessToast(
-            'Switched to Live Production Mode. Clean database state initialized with zero sample vendors.',
+            keptSession
+              ? 'Switched to Live Production Mode. Clean database state initialized with zero sample vendors.'
+              : 'Switched to Live Production Mode. Demo session cleared cleanly.',
             'Production Mode Active'
           );
         }
-
-        if (window.PortalUI && typeof window.PortalUI.renderVendorTable === 'function') {
-          window.PortalUI.renderVendorTable(window.LocalDB.getVendors());
-        }
-        this.refreshActiveRoleViews();
       };
 
       const promptModeSwitch = (sourceSwitchEl, isChecked) => {
@@ -680,9 +684,13 @@
     handleSignOut() {
       localStorage.removeItem('tv_vendor_draft');
       if (window.PortalUI && window.PortalUI.state && window.PortalUI.state.form) {
+        window.PortalUI.state.form.currentStep = 1;
+        window.PortalUI.state.form.selectedCategory = 'Logistics / Freight';
         window.PortalUI.state.form.uploadedDocuments = {};
         window.PortalUI.state.form.isEinVerified = false;
       }
+      const onboardingForm = document.getElementById('vendorOnboardingForm');
+      if (onboardingForm) onboardingForm.classList.remove('was-validated');
       window.PortalAuth.signOut();
       window.PortalUI.showToast('You have been signed out safely.', 'info', 'Session Ended');
     },
@@ -1218,6 +1226,11 @@
         const effectiveCompId = targetRole === 'admin'
           ? null
           : (isSuperAdmin ? (targetCompanySelect ? targetCompanySelect.value : selectedCompanyId) : (curUser ? curUser.companyId : null));
+
+        const companyInputEl = document.getElementById('manageUserCompany');
+        if (companyInputEl && showCompanyPicker && targetRole === 'manager' && targetCompanySelect && targetCompanySelect.selectedIndex >= 0) {
+          companyInputEl.value = targetCompanySelect.options[targetCompanySelect.selectedIndex].text || '';
+        }
 
         const supSelect = document.getElementById('manageUserSupervisor');
         if (supSelect) {

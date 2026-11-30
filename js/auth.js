@@ -38,16 +38,50 @@
         const stored = sessionStorage.getItem(SESSION_USER_KEY);
         if (stored) {
           const user = JSON.parse(stored);
-          // Verify with LocalDB to get latest approval status
+          // Verify with LocalDB to get latest approval status and company scope
           const dbUser = window.LocalDB.getUserById(user.uid) || window.LocalDB.getUserByEmail(user.email);
+          if (!dbUser && user.uid !== 'usr_superadmin_01') {
+            sessionStorage.removeItem(SESSION_USER_KEY);
+            sessionStorage.removeItem('portal_user_role');
+            this.currentUser = null;
+            return;
+          }
           this.currentUser = dbUser || user;
           sessionStorage.setItem(SESSION_USER_KEY, JSON.stringify(this.currentUser));
+          sessionStorage.setItem('portal_user_role', this.currentUser.role);
         }
       } catch (err) {
         console.warn('Failed to restore auth session:', err);
         sessionStorage.removeItem(SESSION_USER_KEY);
+        sessionStorage.removeItem('portal_user_role');
         this.currentUser = null;
       }
+    }
+
+    /**
+     * Reconciles active session after environment switches or JSON state imports.
+     * @returns {boolean} true if a valid session remains active
+     */
+    syncSessionWithDatabase() {
+      if (!this.currentUser) return false;
+      const email = (this.currentUser.email || '').toLowerCase();
+      const matched = window.LocalDB.getUserByEmail(email) || window.LocalDB.getUserById(this.currentUser.uid);
+
+      if (matched) {
+        this.currentUser = matched;
+        sessionStorage.setItem(SESSION_USER_KEY, JSON.stringify(matched));
+        sessionStorage.setItem('portal_user_role', matched.role);
+        this.notifyAuthListeners();
+        return true;
+      }
+
+      if (this.currentUser.uid === 'usr_superadmin_01') {
+        this.notifyAuthListeners();
+        return true;
+      }
+
+      this.signOut();
+      return false;
     }
 
     /**
@@ -449,12 +483,15 @@
         approverNotes: approverNotes
       });
 
-      if (target.role === 'vendor' && target.vendorId) {
-        window.LocalDB.updateVendor(target.vendorId, {
-          status: 'Pending Review',
-          approvedBy: this.currentUser.email,
-          approvalUnlockedAt: new Date().toISOString()
-        });
+      if (target.role === 'vendor') {
+        const linkedVendorId = target.vendorId || (window.LocalDB.getVendorByUserId(targetUid) || {}).id;
+        if (linkedVendorId) {
+          window.LocalDB.updateVendor(linkedVendorId, {
+            status: 'Pending Review',
+            approvedBy: this.currentUser.email,
+            approvalUnlockedAt: new Date().toISOString()
+          });
+        }
       }
 
       window.LocalDB.addAuditLog(
@@ -499,12 +536,15 @@
         rejectedAt: new Date().toISOString()
       });
 
-      if (target.role === 'vendor' && target.vendorId) {
-        window.LocalDB.updateVendor(target.vendorId, {
-          status: 'Blocked',
-          tier: 'Tier 1',
-          rejectionReason: reason
-        });
+      if (target.role === 'vendor') {
+        const linkedVendorId = target.vendorId || (window.LocalDB.getVendorByUserId(targetUid) || {}).id;
+        if (linkedVendorId) {
+          window.LocalDB.updateVendor(linkedVendorId, {
+            status: 'Blocked',
+            tier: 'Tier 1',
+            rejectionReason: reason
+          });
+        }
       }
 
       window.LocalDB.addAuditLog(
